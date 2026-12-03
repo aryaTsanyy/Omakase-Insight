@@ -16,7 +16,16 @@ return new class extends Migration
             $table->string('name');
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
+            $table->string('password')->nullable();
+            $table->enum('role', ['admin', 'member'])->default('member');
+            $table->string('phone', 20)->nullable();
+            $table->string('member_number', 20)->nullable()->unique();
+            $table->string('tier', 30)->nullable();
+            $table->boolean('is_active')->default(true);
+            $table->timestamp('password_set_at')->nullable();
+            $table->string('pin')->nullable();
+            $table->unsignedTinyInteger('pin_failed_attempts')->default(0);
+            $table->timestamp('pin_changed_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });

@@ -1,0 +1,20 @@
+<?php
+
+test('public registration screen is not available', function () {
+    $response = $this->get('/register');
+
+    $response->assertNotFound();
+});
+
+test('guests cannot create an account through a register endpoint', function () {
+    $response = $this->post('/register', [
+        'name' => 'Test User',
+        'email' => 'test@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    $response->assertNotFound();
+    $this->assertGuest();
+    $this->assertDatabaseMissing('users', ['email' => 'test@example.com']);
+});

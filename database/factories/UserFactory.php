@@ -29,8 +29,51 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+            'role' => User::ROLE_MEMBER,
+            'phone' => fake()->numerify('628##########'),
+            'member_number' => fake()->unique()->numerify('OI-M-####'),
+            'tier' => 'Regular',
+            'is_active' => true,
+            'password_set_at' => now(),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * Indicate that the user is the owner/admin with the default PIN 000000.
+     */
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => User::ROLE_ADMIN,
+            'phone' => null,
+            'member_number' => null,
+            'tier' => null,
+            'pin' => '000000',
+            'pin_failed_attempts' => 0,
+            'pin_changed_at' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that the member account was created by the admin but has no password yet.
+     */
+    public function withoutPassword(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'password' => null,
+            'password_set_at' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that the account was deactivated by the owner.
+     */
+    public function inactive(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_active' => false,
+        ]);
     }
 
     /**

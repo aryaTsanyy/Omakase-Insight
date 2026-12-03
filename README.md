@@ -1,3 +1,19 @@
+# Omakase Insight
+
+## Akun contoh (dari seeder)
+
+Tidak ada register publik. Setelah `php artisan migrate:fresh --seed`, akun berikut langsung bisa dipakai di http://localhost:8000/login:
+
+| Peran | Email | Kata sandi | Catatan |
+| --- | --- | --- | --- |
+| Admin (owner) | `admin@omakase.test` | `password` | PIN bawaan `000000` |
+| Member | `member@omakase.test` | `password` | Sudah atur kata sandi |
+| Member baru | `member.baru@omakase.test` | (belum ada) | Untuk menguji alur atur kata sandi pertama |
+
+Akun ini hanya untuk lokal/demo. Jangan dipakai di server produksi.
+
+---
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">
