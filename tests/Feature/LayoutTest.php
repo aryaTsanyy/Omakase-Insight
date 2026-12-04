@@ -25,7 +25,7 @@ test('logged in members see the member pass button instead of login', function (
 test('admin dashboard uses the admin layout with rail, breadcrumb and profile', function () {
     $admin = User::factory()->admin()->create(['name' => 'Owner Omakase']);
 
-    $response = $this->actingAs($admin)->get('/dashboard');
+    $response = $this->actingAsAdminWithPin($admin)->get(route('admin.dashboard'));
 
     $response->assertOk()
         ->assertSee('Navigasi admin')

@@ -1,14 +1,30 @@
 <?php
 
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Auth\AdminPinController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Site\HomeController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+/*
+|--------------------------------------------------------------------------
+| Web routes (file bersama, hanya Arya yang mengubah)
+|--------------------------------------------------------------------------
+|
+| File ini hanya me-require file route per fitur di bagian bawah, tanpa
+| membungkusnya. Prefix URL, nama route (admin., site.) dan middleware
+| (auth, admin, pin) ditulis sendiri oleh pemilik fitur di file route-nya.
+|
+*/
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
+Route::get('/', HomeController::class)->name('site.home');
+
+// Setelah login: admin ke dashboard admin (lewat PIN), member ke homepage.
+Route::get('/dashboard', function (Request $request) {
+    return $request->user()->isAdmin()
+        ? redirect()->route('admin.dashboard')
+        : redirect()->route('site.home');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
@@ -17,4 +33,20 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
+// Langkah kedua login admin: PIN 6 digit (belum butuh middleware pin).
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('pin', [AdminPinController::class, 'create'])->name('pin.create');
+    Route::post('pin', [AdminPinController::class, 'store'])->middleware('throttle:10,1')->name('pin.store');
+});
+
+Route::middleware(['auth', 'admin', 'pin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', DashboardController::class)->name('dashboard');
+});
+
 require __DIR__.'/auth.php';
+
+// File route per fitur (isi, prefix, nama, dan middleware ditulis pemiliknya).
+require __DIR__.'/admin/schedule.php'; // Rafi: Jadwal & Sesi
+require __DIR__.'/admin/menu.php';     // Jani: Setlist Menu
+require __DIR__.'/admin/reviews.php';  // Seyla: Ulasan
+require __DIR__.'/site/reviews.php';   // Seyla: Ulasan pelanggan

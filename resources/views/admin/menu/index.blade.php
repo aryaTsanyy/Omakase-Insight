@@ -1,0 +1,71 @@
+{{-- Setlist Menu admin: daftar per tab. Contoh dari Arya, dilanjutkan Jani (feat/menu). --}}
+<x-admin-layout group="data" page="Setlist Menu">
+    <section class="mt-4 rounded-[20px] border border-line bg-surface/95 p-4 shadow-glass sm:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+                <h1 class="font-display text-title font-medium text-ink">Setlist Menu</h1>
+                <p class="mt-0.5 text-caption text-ink-secondary">Omakase 4 course dan Everyday Menu yang tampil di homepage.</p>
+            </div>
+
+            <a href="{{ route('admin.menu.create', ['category' => $tab === 'archived' ? 'omakase' : $tab]) }}" class="rounded-full bg-espresso px-5 py-2.5 text-sm text-ink-inverse transition hover:opacity-90">
+                Tambah menu
+            </a>
+        </div>
+
+        @if (session('success'))
+            <p class="mt-4 rounded-xl border border-success/40 bg-success/10 px-4 py-3 text-sm text-ink" role="status">{{ session('success') }}</p>
+        @endif
+
+        {{-- Tab: Musim ini / Everyday Menu / Arsip --}}
+        <nav class="mt-6 flex flex-wrap gap-2" aria-label="Kategori menu">
+            @foreach ($tabs as $key => $label)
+                <a
+                    href="{{ route('admin.menu.index', ['tab' => $key]) }}"
+                    @class([
+                        'rounded-full px-4 py-2 text-sm transition',
+                        'bg-espresso text-ink-inverse' => $tab === $key,
+                        'bg-sunken text-ink hover:bg-line' => $tab !== $key,
+                    ])
+                    @if ($tab === $key) aria-current="page" @endif
+                >{{ $label }}</a>
+            @endforeach
+        </nav>
+
+        @if ($items->isEmpty())
+            <p class="mt-6 rounded-xl bg-sunken px-4 py-8 text-center text-sm text-ink-secondary">Belum ada menu di tab {{ $tabs[$tab] }}.</p>
+        @else
+            <div class="mt-6 overflow-x-auto">
+                <table class="w-full min-w-[640px] text-left text-sm">
+                    <thead class="border-b border-line text-caption uppercase text-ink-secondary">
+                        <tr>
+                            <th class="py-3 pr-4 font-medium">Urutan</th>
+                            <th class="py-3 pr-4 font-medium">Nama</th>
+                            <th class="py-3 pr-4 font-medium">Harga</th>
+                            <th class="py-3 pr-4 font-medium">Status</th>
+                            {{-- Jani: tambah kolom Aksi (Ubah, Arsipkan, Hapus dengan konfirmasi) --}}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-line">
+                        @foreach ($items as $item)
+                            <tr>
+                                <td class="py-3 pr-4 font-display text-ink">{{ $item->sort_order }}</td>
+                                <td class="py-3 pr-4">
+                                    <p class="font-medium text-ink">{{ $item->name }}</p>
+                                    <p class="text-caption text-ink-secondary">{{ collect([$item->brew_method, $item->bean_origin])->filter()->implode(' · ') }}</p>
+                                </td>
+                                <td class="py-3 pr-4 text-ink">{{ $item->price !== null ? 'Rp '.number_format($item->price, 0, ',', '.') : '—' }}</td>
+                                <td class="py-3 pr-4">
+                                    <span @class([
+                                        'rounded-full px-3 py-1 text-caption',
+                                        'bg-success/15 text-ink' => $item->is_visible,
+                                        'bg-sunken text-ink-secondary' => ! $item->is_visible,
+                                    ])>{{ $item->is_visible ? 'Tampil' : 'Disembunyikan' }}</span>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </section>
+</x-admin-layout>

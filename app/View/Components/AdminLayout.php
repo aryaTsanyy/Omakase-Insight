@@ -32,7 +32,7 @@ class AdminLayout extends Component
             'dashboard' => [
                 'label' => 'Dashboard',
                 'icon' => 'dashboard',
-                'route' => 'dashboard',
+                'route' => 'admin.dashboard',
                 'items' => [],
             ],
             'operasional' => [
@@ -40,7 +40,7 @@ class AdminLayout extends Component
                 'icon' => 'operasional',
                 'route' => null,
                 'items' => [
-                    ['label' => 'Jadwal dan Kuota', 'icon' => 'jadwal', 'route' => 'admin.sessions.index'],
+                    ['label' => 'Jadwal dan Kuota', 'icon' => 'jadwal', 'route' => 'admin.schedule.index'],
                     ['label' => 'Reservasi', 'icon' => 'reservasi', 'route' => 'admin.reservations.index'],
                     ['label' => 'Check-in', 'icon' => 'check-in', 'route' => 'admin.check-in.index'],
                     ['label' => 'Invoice', 'icon' => 'invoice', 'route' => 'admin.payments.index'],
@@ -53,7 +53,7 @@ class AdminLayout extends Component
                 'items' => [
                     ['label' => 'Rekap', 'icon' => 'rekap', 'route' => 'admin.recap'],
                     ['label' => 'Data Tamu', 'icon' => 'data-tamu', 'route' => 'admin.guests.index'],
-                    ['label' => 'Setlist Menu', 'icon' => 'setlist-menu', 'route' => 'admin.menu-items.index'],
+                    ['label' => 'Setlist Menu', 'icon' => 'setlist-menu', 'route' => 'admin.menu.index'],
                     ['label' => 'Ulasan', 'icon' => 'ulasan', 'route' => 'admin.reviews.index'],
                 ],
             ],

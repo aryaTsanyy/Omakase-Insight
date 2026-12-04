@@ -2,8 +2,8 @@
     $user = auth()->user();
     $isMember = $user && ! $user->isAdmin();
     $isAdmin = $user && $user->isAdmin();
-    $bookUrl = $linkTo('reservations.create', url('/').'#omakase');
-    $memberPassUrl = $linkTo('member.pass', url('/'));
+    $bookUrl = $linkTo('site.reservations.create', url('/').'#omakase');
+    $memberPassUrl = $linkTo('site.member.pass', url('/'));
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -46,7 +46,7 @@
                         @endisset
 
                         @if ($isAdmin)
-                            <a href="{{ route('dashboard') }}" class="whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken">Dashboard admin</a>
+                            <a href="{{ route('admin.dashboard') }}" class="whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken">Dashboard admin</a>
                         @elseif ($isMember)
                             <a href="{{ $memberPassUrl }}" class="whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken">Member Pass</a>
                         @else
@@ -79,7 +79,7 @@
                     </div>
                     <div class="mt-3 flex flex-col gap-2 border-t border-line pt-4">
                         @if ($isAdmin)
-                            <a href="{{ route('dashboard') }}" class="rounded-full border border-espresso px-6 py-3 text-center text-sm text-ink">Dashboard admin</a>
+                            <a href="{{ route('admin.dashboard') }}" class="rounded-full border border-espresso px-6 py-3 text-center text-sm text-ink">Dashboard admin</a>
                         @else
                             <a href="{{ route('login') }}" class="rounded-full border border-espresso px-6 py-3 text-center text-sm text-ink">Masuk Member</a>
                         @endif
@@ -112,9 +112,9 @@
                     <div class="flex flex-col gap-3 text-sm text-roast-text">
                         <p class="text-overline font-bold uppercase text-roast-muted">Book</p>
                         <a href="{{ $bookUrl }}" class="hover:underline">Omakase session</a>
-                        <a href="{{ $linkTo('reservations.cafe', url('/').'#cafe') }}" class="hover:underline">Reserve a café seat</a>
+                        <a href="{{ $linkTo('site.reservations.cafe', url('/').'#cafe') }}" class="hover:underline">Reserve a café seat</a>
                         <a href="{{ url('/').'#cafe' }}" class="hover:underline">Daily café (1–4 hours)</a>
-                        <a href="{{ $linkTo('reservations.check') }}" class="hover:underline">Cek reservasi</a>
+                        <a href="{{ $linkTo('site.reservations.check') }}" class="hover:underline">Cek reservasi</a>
                     </div>
 
                     <div class="flex flex-col gap-3 text-sm text-roast-text">

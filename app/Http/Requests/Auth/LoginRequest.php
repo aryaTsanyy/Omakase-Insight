@@ -36,6 +36,8 @@ class LoginRequest extends FormRequest
     /**
      * Attempt to authenticate the request's credentials.
      *
+     * Accounts switched off by the owner (is_active = false) are refused with their own message.
+     *
      * @throws ValidationException
      */
     public function authenticate(): void
@@ -51,6 +53,14 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        if (! Auth::user()->is_active) {
+            Auth::guard('web')->logout();
+
+            throw ValidationException::withMessages([
+                'email' => 'Akun dinonaktifkan oleh owner.',
+            ]);
+        }
     }
 
     /**

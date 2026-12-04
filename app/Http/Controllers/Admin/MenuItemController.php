@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\MenuItemRequest;
+use App\Models\MenuItem;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+/**
+ * Setlist Menu admin. Contoh dari Arya: daftar (index) + tambah (create, store).
+ * Jani melanjutkan edit, update, destroy, aksi Arsip dan Tampil, lalu mengganti
+ * ->only([...]) di routes/admin/menu.php menjadi ->except('show').
+ */
+class MenuItemController extends Controller
+{
+    /**
+     * Tabs of the Setlist Menu page: two categories plus the archive.
+     *
+     * @var array<string, string>
+     */
+    public const TABS = MenuItem::CATEGORIES + ['archived' => 'Arsip'];
+
+    /**
+     * List the items of one tab, sorted by "Urutan".
+     */
+    public function index(Request $request): View
+    {
+        $tab = array_key_exists((string) $request->query('tab'), self::TABS)
+            ? $request->query('tab')
+            : MenuItem::CATEGORY_OMAKASE;
+
+        $items = MenuItem::query()
+            ->when(
+                $tab === 'archived',
+                fn ($query) => $query->archived(),
+                fn ($query) => $query->whereNull('archived_at')->category($tab),
+            )
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        return view('admin.menu.index', [
+            'tabs' => self::TABS,
+            'tab' => $tab,
+            'items' => $items,
+        ]);
+    }
+
+    /**
+     * Show the empty form, pre-filled with the tab's category and the next sort order.
+     */
+    public function create(Request $request): View
+    {
+        $category = array_key_exists((string) $request->query('category'), MenuItem::CATEGORIES)
+            ? $request->query('category')
+            : MenuItem::CATEGORY_OMAKASE;
+
+        $menuItem = new MenuItem([
+            'category' => $category,
+            'is_visible' => true,
+            'sort_order' => (int) MenuItem::category($category)->max('sort_order') + 1,
+        ]);
+
+        return view('admin.menu.form', ['menuItem' => $menuItem]);
+    }
+
+    /**
+     * Save a new item from the validated form.
+     */
+    public function store(MenuItemRequest $request): RedirectResponse
+    {
+        MenuItem::create($request->validated());
+
+        return redirect()->route('admin.menu.index')->with('success', 'Menu berhasil disimpan.');
+    }
+}

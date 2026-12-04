@@ -12,6 +12,21 @@ Tidak ada register publik. Setelah `php artisan migrate:fresh --seed`, akun beri
 
 Akun ini hanya untuk lokal/demo. Jangan dipakai di server produksi.
 
+Login admin memakai halaman yang sama dengan member, lalu diminta PIN 6 digit di `/admin/pin`. PIN salah 5 kali membuat admin otomatis keluar dan harus login ulang.
+
+## Pembagian fitur dan file route
+
+Route tiap fitur ada di file sendiri. `routes/web.php` dan `routes/api.php` hanya me-require file itu tanpa membungkusnya, jadi pemilik fitur menulis sendiri prefix, nama route (`admin.`, `site.`, `api.`) dan middleware (`auth`, `admin`, `pin`). Polanya ada di `routes/admin/menu.php`; middleware-nya `EnsureUserIsAdmin` (alias `admin`) dan `EnsurePinVerified` (alias `pin`, kunci sesi `admin_pin_verified_at`).
+
+| Orang | Fitur | Branch | File route |
+| --- | --- | --- | --- |
+| Rafi | Jadwal & Sesi | `feat/jadwal` | `routes/admin/schedule.php`, `routes/api/schedule.php` |
+| Jani | Setlist Menu | `feat/menu` | `routes/admin/menu.php`, `routes/api/menu.php` |
+| Seyla | Ulasan | `feat/ulasan` | `routes/admin/reviews.php`, `routes/site/reviews.php`, `routes/api/reviews.php` |
+| Arya | User, Reservasi, layout, setup | `main` | `routes/web.php`, `routes/api.php`, `routes/auth.php` |
+
+Contoh yang bisa ditiru: Setlist Menu bagian daftar + tambah (`Admin/MenuItemController`, `MenuItemRequest`, `resources/views/admin/menu/`, `routes/admin/menu.php`, `tests/Feature/MenuItemTest.php`). Sisanya (ubah, hapus, arsip, tampil, halaman homepage, API, tes) dilanjutkan Jani.
+
 ---
 
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>

@@ -20,6 +20,16 @@ class MenuItem extends Model
     public const CATEGORY_EVERYDAY = 'everyday';
 
     /**
+     * Category values stored in English, with the Indonesian label shown on screen.
+     *
+     * @var array<string, string>
+     */
+    public const CATEGORIES = [
+        self::CATEGORY_OMAKASE => 'Musim ini',
+        self::CATEGORY_EVERYDAY => 'Everyday Menu',
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
