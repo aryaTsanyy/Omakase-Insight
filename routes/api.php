@@ -15,3 +15,4 @@
 require __DIR__.'/api/schedule.php'; // Rafi: Jadwal & Sesi
 require __DIR__.'/api/menu.php';     // Jani: Setlist Menu
 require __DIR__.'/api/reviews.php';  // Seyla: Ulasan
+require __DIR__.'/api/reservations.php'; // Arya: status kursi dan reservasi

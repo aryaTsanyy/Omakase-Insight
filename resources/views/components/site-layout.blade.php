@@ -22,6 +22,32 @@
     </head>
     <body class="bg-page font-sans text-ink antialiased">
         <div class="flex min-h-screen flex-col">
+            @if ($wizard)
+            {{-- Navbar wizard (Figma: Navbar / Type=Non-member dan Type=Member) --}}
+            <header class="sticky top-0 z-40 border-b border-line bg-page" x-data="{ open: false }">
+                <nav class="flex h-[72px] items-center justify-between gap-4 px-4 lg:px-12">
+                    <a href="{{ url('/') }}" class="whitespace-nowrap font-display text-title font-medium text-ink">Omakase Insight</a>
+
+                    <div class="hidden items-center gap-8 text-sm text-ink lg:flex">
+                        @foreach ($wizardLinks() as $link)
+                            <a href="{{ $link['href'] }}" class="transition hover:opacity-70">{{ $link['label'] }}</a>
+                        @endforeach
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        @if ($isAdmin)
+                            <a href="{{ route('admin.dashboard') }}" class="hidden whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken sm:block">Dashboard admin</a>
+                        @elseif ($isMember)
+                            <span class="hidden size-10 items-center justify-center rounded-full bg-sunken text-sm font-medium text-ink sm:flex" aria-hidden="true">{{ \Illuminate\Support\Str::of($user->name)->explode(' ')->take(2)->map(fn ($part) => mb_substr($part, 0, 1))->implode('') }}</span>
+                            <a href="{{ $memberPassUrl }}" class="hidden whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken sm:block">Member Pass</a>
+                        @else
+                            <a href="{{ route('login') }}" class="hidden whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken sm:block">Masuk Member</a>
+                        @endif
+                        <a href="{{ $bookUrl }}" class="whitespace-nowrap rounded-full bg-espresso px-6 py-3 text-sm text-ink-inverse transition hover:opacity-90">Reservasi</a>
+                    </div>
+                </nav>
+            </header>
+            @else
             {{-- Navbar (Figma: Navbar / Type=Website, Navbar Mobile) --}}
             <header class="sticky top-0 z-40 px-4 pt-4 lg:px-6" x-data="{ open: false }">
                 {{-- Desktop --}}
@@ -88,12 +114,14 @@
                 </div>
                 @endunless
             </header>
+            @endif
 
             <main class="flex-1">
                 {{ $slot }}
             </main>
 
-            {{-- Footer (Figma: Section/Footer) --}}
+            {{-- Footer (Figma: Section/Footer). Halaman wizard tidak memakai footer. --}}
+            @unless ($wizard)
             <footer id="visit" class="bg-roast px-6 pb-12 pt-16 lg:px-28 lg:pt-24">
                 <div class="mx-auto grid max-w-[1216px] gap-12 sm:grid-cols-2 lg:grid-cols-4 lg:gap-16">
                     <div class="flex flex-col gap-6">
@@ -125,6 +153,7 @@
                     </div>
                 </div>
             </footer>
+            @endunless
         </div>
     </body>
 </html>
