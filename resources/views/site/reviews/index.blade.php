@@ -1,0 +1,41 @@
+<x-site-layout>
+    <section class="mx-auto max-w-5xl px-4 py-12">
+        <h1 class="text-3xl font-semibold text-stone-900">What guests say</h1>
+
+        @if ($total > 0)
+            <p class="mt-2 text-stone-600">
+                <span class="text-amber-500">★</span>
+                {{ number_format($average, 1, ',', '.') }} dari {{ $total }} ulasan
+            </p>
+        @endif
+
+        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            @forelse ($reviews as $review)
+                <article class="flex flex-col rounded-lg border border-stone-200 bg-white p-5">
+                    <p class="text-amber-500" aria-label="Rating {{ $review->rating }} dari 5">
+                        {{ str_repeat('★', $review->rating) }}{{ str_repeat('☆', 5 - $review->rating) }}
+                    </p>
+                    <p class="mt-3 flex-1 whitespace-pre-line text-stone-800">{{ $review->body }}</p>
+                    <p class="mt-4 text-sm font-medium text-stone-900">{{ $review->display_name }}</p>
+                    <p class="text-sm text-stone-500">
+                        {{ $review->service_label }}
+                        @if ($review->visit_date)
+                            , {{ $review->visit_date->translatedFormat('F Y') }}
+                        @endif
+                    </p>
+
+                    @if ($review->reply)
+                        <div class="mt-4 rounded-md bg-stone-50 p-3 text-sm">
+                            <p class="font-medium text-stone-700">Balasan Omakase Insight</p>
+                            <p class="mt-1 whitespace-pre-line text-stone-700">{{ $review->reply }}</p>
+                        </div>
+                    @endif
+                </article>
+            @empty
+                <p class="col-span-full text-stone-500">Belum ada ulasan yang ditampilkan.</p>
+            @endforelse
+        </div>
+
+        <div class="mt-8">{{ $reviews->links() }}</div>
+    </section>
+</x-site-layout>
