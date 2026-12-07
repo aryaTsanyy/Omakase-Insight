@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 #[Fillable([
@@ -59,6 +60,37 @@ class Reservation extends Model
     /** Minutes a seat hold lasts before it is released. */
     public const HOLD_MINUTES = 10;
 
+    /** Maximum seats in one reservation per service: Omakase uses the bar (B1–B3), Daily café the table (T1–T5). */
+    public const MAX_SEATS = [
+        self::SERVICE_OMAKASE => 3,
+        self::SERVICE_DAILY_CAFE => 5,
+    ];
+
+    /** Screen labels (values are stored in English, labels are Indonesian). */
+    public const SERVICE_LABELS = [
+        self::SERVICE_OMAKASE => 'Omakase session',
+        self::SERVICE_DAILY_CAFE => 'Daily café',
+    ];
+
+    public const STATUS_LABELS = [
+        self::STATUS_HOLD => 'Ditahan',
+        self::STATUS_CONFIRMED => 'Terkonfirmasi',
+        self::STATUS_EXPIRED => 'Kedaluwarsa',
+        self::STATUS_CANCELLED => 'Dibatalkan',
+    ];
+
+    public const PAYMENT_LABELS = [
+        'unpaid' => 'Belum lunas',
+        'paid' => 'Lunas',
+        'pay_at_venue' => 'Bayar di tempat',
+    ];
+
+    public const ATTENDANCE_LABELS = [
+        'pending' => 'Belum hadir',
+        'present' => 'Hadir',
+        'absent' => 'Tidak hadir',
+    ];
+
     /**
      * Generate the reservation code (OI-MMDD-NN) when a reservation is created.
      */
@@ -103,6 +135,149 @@ class Reservation extends Model
             'checked_in_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Date and start time combined, in the app timezone (Asia/Jakarta).
+     */
+    public function startsAt(): Carbon
+    {
+        return Carbon::parse($this->date->toDateString().' '.$this->start_time);
+    }
+
+    /**
+     * A hold whose 10 minutes have not run out yet.
+     */
+    public function isHoldActive(): bool
+    {
+        return $this->status === self::STATUS_HOLD
+            && $this->hold_expires_at !== null
+            && $this->hold_expires_at->isFuture();
+    }
+
+    /**
+     * Mark a hold whose time has run out as expired. No cron is needed: pages call this when they open the
+     * reservation, and SeatStatus already treats a lapsed hold as a free seat.
+     */
+    public function expireIfLapsed(): void
+    {
+        if ($this->status === self::STATUS_HOLD && ! $this->isHoldActive()) {
+            $this->update(['status' => self::STATUS_EXPIRED]);
+        }
+    }
+
+    /**
+     * Seat codes joined for display, e.g. "B1, B2".
+     */
+    public function seatCodes(): string
+    {
+        return $this->seats->sortBy('sort_order')->pluck('code')->implode(', ');
+    }
+
+    /**
+     * Money still to pay at the venue after the DP.
+     */
+    public function remainingAmount(): int
+    {
+        return max(0, $this->total_amount - $this->dp_amount);
+    }
+
+    /**
+     * Money already received: the full total once paid, the DP for a confirmed Omakase reservation, otherwise nothing.
+     */
+    public function paidAmount(): int
+    {
+        return match (true) {
+            $this->payment_status === 'paid' => $this->total_amount,
+            $this->status === self::STATUS_CONFIRMED && $this->service_type === self::SERVICE_OMAKASE => $this->dp_amount,
+            default => 0,
+        };
+    }
+
+    /**
+     * Admin status badge (Figma: Status Badge): label plus tone solid (Lunas), danger (Belum lunas),
+     * muted (Menunggu DP) or off (Dibatalkan / Kedaluwarsa).
+     *
+     * @return array{0: string, 1: string}
+     */
+    public function adminStatus(): array
+    {
+        return match (true) {
+            $this->status === self::STATUS_CANCELLED => ['Dibatalkan', 'off'],
+            $this->status === self::STATUS_EXPIRED, $this->status === self::STATUS_HOLD && ! $this->isHoldActive() => ['Kedaluwarsa', 'off'],
+            $this->status === self::STATUS_HOLD => ['Menunggu', 'muted'],
+            $this->payment_status === 'paid' => ['Lunas', 'solid'],
+            default => ['Belum lunas', 'danger'],
+        };
+    }
+
+    /**
+     * Record the rest of the bill as paid at the venue ("Tandai lunas di tempat").
+     */
+    public function markPaidOnSite(): void
+    {
+        DB::transaction(function (): void {
+            $remaining = $this->service_type === self::SERVICE_OMAKASE ? $this->remainingAmount() : $this->total_amount;
+
+            if ($remaining > 0) {
+                $this->payments()->create([
+                    'type' => 'settlement',
+                    'method' => 'on_site',
+                    'amount' => $remaining,
+                    'status' => 'success',
+                    'paid_at' => now(),
+                ]);
+            }
+
+            $this->update(['payment_status' => 'paid']);
+        });
+    }
+
+    /**
+     * Set attendance; "present" stamps the check-in time once, the other values clear it.
+     */
+    public function setAttendance(string $attendance): void
+    {
+        $this->update([
+            'attendance' => $attendance,
+            'checked_in_at' => $attendance === 'present' ? ($this->checked_in_at ?? now()) : null,
+        ]);
+    }
+
+    /**
+     * Cancel the reservation from the admin side. The seats are free again at once, because SeatStatus only counts
+     * confirmed reservations and active holds. A DP is refunded manually via WhatsApp (PRD).
+     */
+    public function cancelByAdmin(): void
+    {
+        $this->update([
+            'status' => self::STATUS_CANCELLED,
+            'cancelled_at' => now(),
+            'cancelled_by' => 'admin',
+        ]);
+    }
+
+    /**
+     * wa.me link with a prefilled follow-up message, or null when the guest has no valid WhatsApp number (628…).
+     */
+    public function whatsAppUrl(): ?string
+    {
+        $phone = Guest::normalizePhone($this->guest?->phone);
+
+        if (! preg_match('/^628\d{7,12}$/', $phone)) {
+            return null;
+        }
+
+        $message = 'Halo '.strtok((string) $this->guest->name, ' ').', ini Omakase Insight. Kami mengingatkan reservasi '
+            .$this->code.' ('.self::SERVICE_LABELS[$this->service_type].') pada '
+            .$this->date->locale('id')->translatedFormat('l, j F').' pukul '.substr($this->start_time, 0, 5).' WIB'
+            .($this->seats->isNotEmpty() ? ', kursi '.$this->seatCodes() : '').'.';
+
+        if ($this->status === self::STATUS_CONFIRMED && $this->payment_status !== 'paid' && $this->remainingAmount() > 0) {
+            $message .= ' Sisa pembayaran Rp '.number_format($this->remainingAmount(), 0, ',', '.').' dibayar di tempat.';
+        }
+
+        return 'https://wa.me/'.$phone.'?text='.rawurlencode($message.' Sampai bertemu!');
     }
 
     /**

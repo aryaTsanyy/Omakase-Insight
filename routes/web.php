@@ -50,3 +50,6 @@ require __DIR__.'/admin/schedule.php'; // Rafi: Jadwal & Sesi
 require __DIR__.'/admin/menu.php';     // Jani: Setlist Menu
 require __DIR__.'/admin/reviews.php';  // Seyla: Ulasan
 require __DIR__.'/site/reviews.php';   // Seyla: Ulasan pelanggan
+require __DIR__.'/site/reservations.php'; // Arya: wizard reservasi
+require __DIR__.'/admin/seats.php';       // Arya: status kursi Room Map 3D admin
+require __DIR__.'/admin/reservations.php'; // Arya: Reservasi + Check-in admin
