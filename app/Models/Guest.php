@@ -28,6 +28,16 @@ class Guest extends Model
     }
 
     /**
+     * Store every WhatsApp number in one format (628…), so "0812…", "+62 812…" and "62812…" are the same guest.
+     */
+    public static function normalizePhone(?string $phone): string
+    {
+        $digits = preg_replace('/\D/', '', (string) $phone);
+
+        return str_starts_with($digits, '0') ? '62'.substr($digits, 1) : $digits;
+    }
+
+    /**
      * The member account, filled after "Jadikan member".
      *
      * @return BelongsTo<User, $this>
