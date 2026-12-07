@@ -12,8 +12,9 @@ class SiteLayout extends Component
      * Create the customer-facing layout (Figma: Navbar "Website" + Section/Footer).
      *
      * @param  string|null  $title  Page title shown before the app name in the browser tab.
+     * @param  bool  $wizard  Reservation wizard pages use the full-width "Navbar / Non-member" header and no footer.
      */
-    public function __construct(public ?string $title = null) {}
+    public function __construct(public ?string $title = null, public bool $wizard = false) {}
 
     /**
      * Resolve a named route, falling back to a URL while that feature's route does not exist yet.
@@ -37,6 +38,23 @@ class SiteLayout extends Component
             ['label' => 'Omakase', 'href' => $home.'#omakase'],
             ['label' => 'Work here', 'href' => $home.'#work-here'],
             ['label' => 'Find us', 'href' => $home.'#visit'],
+        ];
+    }
+
+    /**
+     * Navigation links in the wizard header (Figma: Navbar / Type=Non-member).
+     *
+     * @return list<array{label: string, href: string}>
+     */
+    public function wizardLinks(): array
+    {
+        $home = url('/');
+
+        return [
+            ['label' => 'The Story', 'href' => $home],
+            ['label' => 'Omakase', 'href' => $home.'#omakase'],
+            ['label' => 'Café', 'href' => $home.'#cafe'],
+            ['label' => 'Visit', 'href' => $home.'#visit'],
         ];
     }
 
