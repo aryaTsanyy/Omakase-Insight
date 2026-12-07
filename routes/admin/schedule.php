@@ -17,3 +17,22 @@
 |         Route::resource('cafe-hours', CafeHourController::class)->except('show');
 |     });
 */
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Admin\CafeHourController;
+use App\Http\Controllers\Admin\OmakaseSessionController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth', 'admin', 'pin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function (): void {
+        Route::resource('schedule', OmakaseSessionController::class)->except(['show']);
+
+        Route::post('schedule/cafe-hours', [CafeHourController::class, 'store'])
+            ->name('schedule.cafe-hours.save');
+
+        Route::post('schedule/cafe-hours/reset-week', [CafeHourController::class, 'resetWeekOverrides'])
+            ->name('schedule.cafe-hours.reset-week');
+    });
