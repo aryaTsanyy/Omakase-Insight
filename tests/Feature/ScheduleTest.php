@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Models\CafeHourOverride;
 use App\Models\OmakaseSession;
+use App\Models\Reservation;
+use App\Models\Seat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -121,4 +124,222 @@ test('endpoint publik API schedule mengembalikan daftar sesi dalam format JSON R
         ])
         ->assertJsonPath('data.0.start_time', '15:00')
         ->assertJsonPath('data.0.brewer_name', 'Nadia');
+});
+
+test('kartu hari Omakase yang ditutup menampilkan Tutup dan jumlah reservasi yang perlu dihubungi tanpa menghapus reservasi', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+    $closedSession = OmakaseSession::factory()->create([
+        'date' => '2026-11-29',
+        'start_time' => '10:00:00',
+        'is_closed' => true,
+    ]);
+    $reservation = Reservation::factory()->omakase($closedSession)->create();
+    Reservation::factory()->omakase($closedSession)->expiredHold()->create();
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->get(route('admin.schedule.index', ['week' => '2026-11-23']));
+
+    $response->assertOk()
+        ->assertSeeInOrder(['29', 'Omakase', 'Tutup', '1 reservasi perlu dihubungi'])
+        ->assertDontSee('0 dari 1 sesi');
+    $this->assertModelExists($reservation);
+});
+
+test('kartu hari Daily café yang libur menampilkan jumlah reservasi café yang perlu dihubungi', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+    CafeHourOverride::factory()->create([
+        'date' => '2026-11-24',
+        'open_time' => null,
+        'close_time' => null,
+        'is_closed' => true,
+        'preset' => 'Tutup',
+    ]);
+    Reservation::factory()->count(2)->create(['date' => '2026-11-24']);
+    Reservation::factory()->create(['date' => '2026-11-24', 'status' => Reservation::STATUS_CANCELLED]);
+    Reservation::factory()->create(['date' => '2026-11-25']);
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->get(route('admin.schedule.index', ['week' => '2026-11-23']));
+
+    $response->assertOk()
+        ->assertSeeInOrder(['Libur', 'Tutup', '2 reservasi perlu dihubungi'])
+        ->assertDontSee('1 reservasi perlu dihubungi');
+});
+
+test('jam sesi Omakase yang ditutup dicoret dan jumlah sesi serta reservasi mengikuti data aktif', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+    $morningSession = OmakaseSession::factory()->create(['date' => '2026-11-28', 'start_time' => '10:00:00']);
+    OmakaseSession::factory()->create(['date' => '2026-11-28', 'start_time' => '12:30:00', 'is_closed' => true]);
+    $afternoonSession = OmakaseSession::factory()->create(['date' => '2026-11-28', 'start_time' => '15:00:00']);
+    Reservation::factory()->omakase($morningSession)->create();
+    Reservation::factory()->omakase($afternoonSession)->create(['status' => Reservation::STATUS_CONFIRMED]);
+    Reservation::factory()->omakase($afternoonSession)->create(['status' => Reservation::STATUS_CANCELLED]);
+    Reservation::factory()->omakase($afternoonSession)->expiredHold()->create();
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->get(route('admin.schedule.index', ['week' => '2026-11-23']));
+
+    $response->assertOk()
+        ->assertSeeHtml('<s>12:30</s>')
+        ->assertDontSeeHtml('<s>10:00</s>')
+        ->assertDontSeeHtml('<s>15:00</s>')
+        ->assertSeeInOrder(['2 dari 3 sesi', '2 reservasi'])
+        ->assertDontSee('reservasi perlu dihubungi');
+});
+
+test('panel atur hari menampilkan kursi terisi per sesi dan peringatan untuk sesi yang ditutup', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+    $openSession = OmakaseSession::factory()->create(['date' => '2026-11-28', 'start_time' => '10:00:00']);
+    $closedSession = OmakaseSession::factory()->create(['date' => '2026-11-28', 'start_time' => '12:30:00', 'is_closed' => true]);
+    Reservation::factory()->omakase($openSession)->create()->seats()->attach(Seat::factory()->bar()->count(2)->create());
+    Reservation::factory()->omakase($closedSession)->count(2)->create();
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->get(route('admin.schedule.index', ['week' => '2026-11-23']));
+
+    $response->assertOk()
+        ->assertSee('2 dari 3 kursi terisi')
+        ->assertSee('2 reservasi perlu dihubungi')
+        ->assertSee(route('admin.schedule.toggle', $closedSession));
+});
+
+test('admin menutup satu sesi lewat toggle tanpa menghapus reservasinya', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+    $session = OmakaseSession::factory()->create(['date' => '2026-11-28', 'start_time' => '12:30:00']);
+    $reservation = Reservation::factory()->omakase($session)->create();
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->patch(route('admin.schedule.toggle', $session), ['_open_day' => '2026-11-28']);
+
+    $response->assertRedirect(route('admin.schedule.index', ['week' => '2026-11-23']))
+        ->assertSessionHas('open_day', '2026-11-28')
+        ->assertSessionHas('success');
+    expect($session->fresh()->is_closed)->toBeTrue();
+    $this->assertModelExists($reservation);
+});
+
+test('admin membuka kembali sesi yang ditutup lewat toggle dan alasan tutup dihapus', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+    $session = OmakaseSession::factory()->create([
+        'date' => '2026-11-28',
+        'start_time' => '12:30:00',
+        'is_closed' => true,
+        'closed_reason' => 'Kalibrasi bar',
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->patch(route('admin.schedule.toggle', $session))
+        ->assertSessionHas('success');
+
+    expect($session->fresh())
+        ->is_closed->toBeFalse()
+        ->closed_reason->toBeNull();
+});
+
+test('toggle ditolak untuk sesi yang tanggalnya sudah lewat', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-30 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+    $session = OmakaseSession::factory()->create(['date' => '2026-11-28', 'start_time' => '10:00:00']);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->patch(route('admin.schedule.toggle', $session))
+        ->assertSessionHas('error');
+
+    expect($session->fresh()->is_closed)->toBeFalse();
+});
+
+test('tutup semua sesi hanya menutup sesi pada tanggal yang dipilih', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+    $saturdaySessions = OmakaseSession::factory()->count(2)->sequence(
+        ['date' => '2026-11-28', 'start_time' => '10:00:00'],
+        ['date' => '2026-11-28', 'start_time' => '15:00:00'],
+    )->create();
+    $sundaySession = OmakaseSession::factory()->create(['date' => '2026-11-29', 'start_time' => '10:00:00']);
+    $reservation = Reservation::factory()->omakase($saturdaySessions[0])->create();
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post(route('admin.schedule.close-day'), ['date' => '2026-11-28', '_open_day' => '2026-11-28']);
+
+    $response->assertRedirect(route('admin.schedule.index', ['week' => '2026-11-23']))
+        ->assertSessionHas('open_day', '2026-11-28')
+        ->assertSessionHas('success');
+    expect($saturdaySessions->map(fn (OmakaseSession $session) => $session->fresh()->is_closed)->all())->toBe([true, true])
+        ->and($sundaySession->fresh()->is_closed)->toBeFalse();
+    $this->assertModelExists($reservation);
+});
+
+test('jam café bisa diterapkan ke hari lain sekaligus', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post(route('admin.schedule.cafe-hours.save'), [
+            'date' => '2026-11-26',
+            'apply_dates' => ['2026-11-27', '2026-11-28'],
+            'open_time' => '17:00',
+            'close_time' => '22:00',
+            'preset' => 'Malam',
+        ]);
+
+    $response->assertRedirect(route('admin.schedule.index', ['week' => '2026-11-23']))
+        ->assertSessionHas('success');
+    expect(CafeHourOverride::query()->orderBy('date')->get()->map(fn (CafeHourOverride $override) => [
+        $override->date->toDateString(),
+        substr((string) $override->open_time, 0, 5),
+        substr((string) $override->close_time, 0, 5),
+        $override->preset,
+    ])->all())->toBe([
+        ['2026-11-26', '17:00', '22:00', 'Malam'],
+        ['2026-11-27', '17:00', '22:00', 'Malam'],
+        ['2026-11-28', '17:00', '22:00', 'Malam'],
+    ]);
+});
+
+test('dialog tutup hari ini menampilkan jumlah reservasi café hari ini yang perlu dihubungi', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-24 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+    Reservation::factory()->count(3)->create(['date' => '2026-11-24']);
+    Reservation::factory()->create(['date' => '2026-11-24', 'status' => Reservation::STATUS_CANCELLED]);
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->get(route('admin.schedule.index', ['week' => '2026-12-07']));
+
+    $response->assertOk()
+        ->assertSeeInOrder(['Tutup operasional hari ini?', '3 reservasi perlu dihubungi', 'Ya, tutup hari ini']);
+});
+
+test('pulihkan semua menghapus perubahan jam café hanya di minggu yang dipilih', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+    $thisWeekOverrides = CafeHourOverride::factory()->count(2)->sequence(
+        ['date' => '2026-11-24', 'is_closed' => true, 'open_time' => null, 'close_time' => null],
+        ['date' => '2026-11-29'],
+    )->create();
+    $nextWeekOverride = CafeHourOverride::factory()->create(['date' => '2026-11-30']);
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post(route('admin.schedule.cafe-hours.reset-week'), ['week' => '2026-11-23']);
+
+    $response->assertRedirect(route('admin.schedule.index', ['week' => '2026-11-23']))
+        ->assertSessionHas('success');
+    $thisWeekOverrides->each(fn (CafeHourOverride $override) => $this->assertModelMissing($override));
+    $this->assertModelExists($nextWeekOverride);
 });

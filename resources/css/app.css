@@ -6,6 +6,15 @@
     [x-cloak] {
         display: none !important;
     }
+
+    /* Panel, dialog, dan banner admin (data-motion) berhenti beranimasi bila pengguna meminta gerakan minimal. */
+    @media (prefers-reduced-motion: reduce) {
+        [data-motion],
+        [data-motion] * {
+            transition-duration: 1ms !important;
+            animation-duration: 1ms !important;
+        }
+    }
 }
 
 @layer components {

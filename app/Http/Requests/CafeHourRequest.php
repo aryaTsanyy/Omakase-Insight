@@ -41,7 +41,8 @@ class CafeHourRequest extends FormRequest
                 'nullable',
                 'required_unless:is_closed,true',
                 'date_format:H:i,H:i:s',
-                new class ($this->input('open_time'), $this->boolean('is_closed')) implements ValidationRule {
+                new class($this->input('open_time'), $this->boolean('is_closed')) implements ValidationRule
+                {
                     public function __construct(
                         private readonly mixed $openTime,
                         private readonly bool $isClosed,
@@ -75,6 +76,13 @@ class CafeHourRequest extends FormRequest
                 'string',
                 'max:50',
             ],
+            'apply_dates' => [
+                'nullable',
+                'array',
+            ],
+            'apply_dates.*' => [
+                'date',
+            ],
         ];
     }
 
@@ -101,6 +109,9 @@ class CafeHourRequest extends FormRequest
 
             'preset.string' => 'Preset jam harus berupa teks.',
             'preset.max' => 'Preset jam maksimal 50 karakter.',
+
+            'apply_dates.array' => 'Daftar hari lain tidak valid.',
+            'apply_dates.*.date' => 'Tanggal hari lain tidak valid.',
         ];
     }
 

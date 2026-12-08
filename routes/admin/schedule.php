@@ -28,6 +28,12 @@ Route::middleware(['auth', 'admin', 'pin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function (): void {
+        Route::post('schedule/close-day', [OmakaseSessionController::class, 'closeDay'])
+            ->name('schedule.close-day');
+
+        Route::patch('schedule/{schedule}/toggle', [OmakaseSessionController::class, 'toggle'])
+            ->name('schedule.toggle');
+
         Route::resource('schedule', OmakaseSessionController::class)->except(['show']);
 
         Route::post('schedule/cafe-hours', [CafeHourController::class, 'store'])
