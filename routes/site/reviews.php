@@ -1,15 +1,16 @@
 <?php
 
-/*
-| Ulasan pelanggan (Seyla, branch feat/ulasan). Tanpa prefix URL, nama route site.reviews.*
-|
-| use App\Http\Controllers\Site\ReviewController;
-| use Illuminate\Support\Facades\Route;
-|
-| Route::get('reviews', [ReviewController::class, 'index'])->name('site.reviews.index');
-|
-| Route::middleware('auth')->name('site.')->group(function () {
-|     Route::get('reviews/create/{reservation}', [ReviewController::class, 'create'])->name('reviews.create');
-|     Route::post('reviews', [ReviewController::class, 'store'])->name('reviews.store');
-| });
-*/
+use App\Http\Controllers\Site\ReviewController;
+use Illuminate\Support\Facades\Route;
+
+// Publik: What guests say
+Route::get('reviews', [ReviewController::class, 'index'])->name('site.reviews.index');
+
+// Khusus member yang login
+Route::middleware('auth')->name('site.')->group(function () {
+    Route::get('reviews/create/{reservation}', [ReviewController::class, 'create'])->name('reviews.create');
+    Route::get('reviews/thanks', [ReviewController::class, 'thanks'])->name('reviews.thanks');
+    Route::post('reviews', [ReviewController::class, 'store'])->name('reviews.store');
+});
+
+
