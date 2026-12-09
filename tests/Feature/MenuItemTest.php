@@ -189,6 +189,14 @@ test('admin bisa mengarsipkan menu dan nilai archived_at terisi', function () {
 
     $archivedItems = \App\Models\MenuItem::archived()->get();
     expect($archivedItems->contains($menu))->toBeTrue();
+
+    // Verifikasi halaman index admin menampilkan status Arsipkan dengan benar pada tab arsip
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->get(route('admin.menu.index', ['tab' => 'archived']))
+        ->assertSuccessful()
+        ->assertSee('Diarsipkan')
+        ->assertSee($menu->name);
 });
 
 test('api menu dapat diakses dan mengembalikan daftar menu sesuai filter kategori', function () {
@@ -356,4 +364,146 @@ test('validasi sort_order menolak nilai tidak valid dan menerima nilai valid', f
         ->assertRedirect(route('admin.menu.index'));
 
     $this->assertDatabaseHas('menu_items', ['name' => 'Menu Test Valid']);
+});
+
+test('admin bisa menghapus menu dan data tidak ditemukan di database', function () {
+    $admin = User::factory()->admin()->create();
+
+    $menuToDelete = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Menu To Delete',
+    ]);
+
+    $otherMenu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Other Menu',
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->delete(route('admin.menu.destroy', $menuToDelete))
+        ->assertRedirect(route('admin.menu.index', ['tab' => 'omakase']));
+
+    $this->assertDatabaseMissing('menu_items', ['id' => $menuToDelete->id]);
+    $this->assertDatabaseHas('menu_items', ['id' => $otherMenu->id]);
+});
+
+test('admin bisa menghapus menu yang sudah diarsipkan', function () {
+    $admin = User::factory()->admin()->create();
+
+    $archivedMenu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Archived Menu To Delete',
+        'archived_at' => now(),
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->delete(route('admin.menu.destroy', $archivedMenu))
+        ->assertRedirect(route('admin.menu.index', ['tab' => 'archived']));
+
+    $this->assertDatabaseMissing('menu_items', ['id' => $archivedMenu->id]);
+});
+
+test('pengguna non admin atau member biasa tidak dapat menghapus menu', function () {
+    $member = User::factory()->create();
+
+    $menu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Protected Menu',
+    ]);
+
+    $this->actingAs($member)
+        ->delete(route('admin.menu.destroy', $menu))
+        ->assertForbidden();
+
+    $this->assertDatabaseHas('menu_items', ['id' => $menu->id]);
+});
+
+test('admin bisa mengedit menu aktif dan menu terarsip tanpa membuat record baru', function () {
+    $admin = User::factory()->admin()->create();
+
+    // 1. Edit menu aktif
+    $activeMenu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Old Active Name',
+        'sort_order' => 1,
+        'is_visible' => true,
+        'archived_at' => null,
+    ]);
+
+    $initialCount = \App\Models\MenuItem::count();
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.menu.update', $activeMenu), [
+            'category' => 'omakase',
+            'name' => 'New Active Name',
+            'sort_order' => 1,
+            'is_visible' => true,
+        ])
+        ->assertRedirect(route('admin.menu.index', ['tab' => 'omakase']));
+
+    expect(\App\Models\MenuItem::count())->toBe($initialCount);
+    $activeMenu->refresh();
+    expect($activeMenu->name)->toBe('New Active Name');
+
+    // 2. Edit menu terarsip (nama berubah tapi tetap terarsip dan tidak membuat record baru)
+    $archivedMenu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Old Archived Name',
+        'sort_order' => 2,
+        'is_visible' => true,
+        'archived_at' => now(),
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.menu.update', $archivedMenu), [
+            'category' => 'omakase',
+            'name' => 'New Archived Name',
+            'sort_order' => 2,
+            'is_visible' => true,
+        ])
+        ->assertRedirect(route('admin.menu.index', ['tab' => 'omakase']));
+
+    expect(\App\Models\MenuItem::count())->toBe($initialCount + 1);
+    $archivedMenu->refresh();
+    expect($archivedMenu->name)->toBe('New Archived Name');
+    expect($archivedMenu->archived_at)->not->toBeNull();
+});
+
+test('admin bisa memulihkan menu dari arsip dan mengubah visibilitas tanpa duplikasi record', function () {
+    $admin = User::factory()->admin()->create();
+
+    $archivedMenu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Archived To Unarchive',
+        'sort_order' => 1,
+        'is_visible' => false,
+        'archived_at' => now(),
+    ]);
+
+    $initialCount = \App\Models\MenuItem::count();
+
+    // 1. Pulihkan menu dari arsip
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post(route('admin.menu.unarchive', $archivedMenu))
+        ->assertRedirect(route('admin.menu.index', ['tab' => 'omakase']));
+
+    expect(\App\Models\MenuItem::count())->toBe($initialCount);
+    $archivedMenu->refresh();
+    expect($archivedMenu->archived_at)->toBeNull();
+    expect($archivedMenu->is_visible)->toBeFalse(); // Mempertahankan nilai is_visible sebelumnya
+
+    // 2. Ubah visibilitas menjadi tampil (Tampilkan)
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post(route('admin.menu.toggle-visibility', $archivedMenu))
+        ->assertRedirect(route('admin.menu.index', ['tab' => 'omakase']));
+
+    expect(\App\Models\MenuItem::count())->toBe($initialCount);
+    $archivedMenu->refresh();
+    expect($archivedMenu->is_visible)->toBeTrue();
 });
