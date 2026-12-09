@@ -42,6 +42,7 @@
                             <th class="py-3 pr-4 font-medium">Nama</th>
                             <th class="py-3 pr-4 font-medium">Harga</th>
                             <th class="py-3 pr-4 font-medium">Status</th>
+                            <th class="py-3 pr-4 font-medium">Aksi</th>
                             {{-- Jani: tambah kolom Aksi (Ubah, Arsipkan, Hapus dengan konfirmasi) --}}
                         </tr>
                     </thead>
@@ -60,6 +61,17 @@
                                         'bg-success/15 text-ink' => $item->is_visible,
                                         'bg-sunken text-ink-secondary' => ! $item->is_visible,
                                     ])>{{ $item->is_visible ? 'Tampil' : 'Disembunyikan' }}</span>
+                                </td>
+                                <td class="py-3 pr-4">
+                                    <div class="flex items-center gap-3 text-sm">
+                                        <a href="{{ route('admin.menu.edit', $item) }}" class="text-espresso hover:underline">Ubah</a>
+                                        @if (is_null($item->archived_at))
+                                            <form action="{{ route('admin.menu.archive', $item) }}" method="POST" onsubmit="return confirm('Arsipkan menu ini?');">
+                                                @csrf
+                                                <button type="submit" class="text-danger hover:underline">Arsipkan</button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach

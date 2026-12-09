@@ -15,5 +15,6 @@ Route::middleware(['auth', 'admin', 'pin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::resource('menu', MenuItemController::class)->only(['index', 'create', 'store']);
+        Route::resource('menu', MenuItemController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+        Route::post('menu/{menu}/archive', [MenuItemController::class, 'archive'])->name('menu.archive');
     });

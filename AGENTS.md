@@ -45,3 +45,26 @@ php artisan boost:install
 
 Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
 </laravel-boost-guidelines>
+
+## Project Memory — Omakase Insight
+
+Sebelum mengerjakan tugas apa pun dalam proyek ini, WAJIB membaca:
+
+1. `docs/memory/PROJECT_MEMORY.md`
+2. `docs/project/prd_omakase_insight_revisi.md`
+3. `docs/project/erd_database_setup_mysql_omakase_insight_revisi.md`
+4. `docs/project/timeline_tubes_omakase_insight_revisi.md`
+
+### Aturan Penggunaan Memory
+
+- Gunakan `docs/memory/PROJECT_MEMORY.md` sebagai konteks utama mengenai identitas proyek, pembagian tugas, tanggung jawab Jani, dan batasan pengerjaan.
+- Gunakan dokumen PRD sebagai acuan kebutuhan fitur.
+- Gunakan ERD sebagai acuan rancangan database.
+- Gunakan timeline sebagai acuan tahapan pengerjaan.
+- Periksa source code aktual sebelum menyimpulkan kondisi implementasi.
+- Jika ada perbedaan antara dokumentasi dan source code, laporkan terlebih dahulu.
+- Perbarui Project Memory apabila ada keputusan teknis atau perubahan tanggung jawab yang penting dan sudah disepakati.
+- Jangan mengubah file milik anggota lain tanpa persetujuan.
+- Jangan mengarang informasi yang belum diketahui.
+
+Setiap kali memulai sesi kerja baru, baca seluruh dokumen tersebut sebelum memberikan solusi atau mengubah kode.
