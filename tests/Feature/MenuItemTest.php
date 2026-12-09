@@ -249,3 +249,111 @@ test('api menu dapat diakses dan mengembalikan daftar menu sesuai filter kategor
     $responseInvalid->assertUnprocessable()
         ->assertJsonValidationErrors('category');
 });
+
+test('menu everyday wajib memiliki price saat create dan update', function () {
+    $admin = User::factory()->admin()->create();
+
+    // Create tanpa price -> gagal
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post('/admin/menu', [
+            'category' => 'everyday',
+            'name' => 'Kopi Tanpa Harga',
+            'sort_order' => 1,
+        ])
+        ->assertSessionHasErrors('price');
+
+    // Update tanpa price -> gagal
+    $menu = \App\Models\MenuItem::factory()->create([
+        'category' => 'everyday',
+        'name' => 'Kopi Seharusnya Berharga',
+        'price' => 20000,
+        'sort_order' => 1,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.menu.update', $menu), [
+            'category' => 'everyday',
+            'name' => 'Kopi Seharusnya Berharga',
+            'price' => null,
+            'sort_order' => 1,
+        ])
+        ->assertSessionHasErrors('price');
+});
+
+test('menu omakase tidak memerlukan price', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post('/admin/menu', [
+            'category' => 'omakase',
+            'name' => 'Omakase Tanpa Harga',
+            'sort_order' => 1,
+        ])
+        ->assertRedirect(route('admin.menu.index'));
+
+    $this->assertDatabaseHas('menu_items', ['name' => 'Omakase Tanpa Harga']);
+});
+
+test('validasi sort_order menolak nilai tidak valid dan menerima nilai valid', function () {
+    $admin = User::factory()->admin()->create();
+
+    // Nilai 0 -> gagal
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post('/admin/menu', [
+            'category' => 'everyday',
+            'name' => 'Menu Test 0',
+            'price' => 10000,
+            'sort_order' => 0,
+        ])
+        ->assertSessionHasErrors('sort_order');
+
+    // Nilai -1 -> gagal
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post('/admin/menu', [
+            'category' => 'everyday',
+            'name' => 'Menu Test Negatif',
+            'price' => 10000,
+            'sort_order' => -1,
+        ])
+        ->assertSessionHasErrors('sort_order');
+
+    // Nilai 1.5 -> gagal
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post('/admin/menu', [
+            'category' => 'everyday',
+            'name' => 'Menu Test Desimal',
+            'price' => 10000,
+            'sort_order' => 1.5,
+        ])
+        ->assertSessionHasErrors('sort_order');
+
+    // Nilai 'abc' -> gagal
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post('/admin/menu', [
+            'category' => 'everyday',
+            'name' => 'Menu Test String',
+            'price' => 10000,
+            'sort_order' => 'abc',
+        ])
+        ->assertSessionHasErrors('sort_order');
+
+    // Nilai 1 -> berhasil
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post('/admin/menu', [
+            'category' => 'everyday',
+            'name' => 'Menu Test Valid',
+            'price' => 10000,
+            'sort_order' => 1,
+        ])
+        ->assertRedirect(route('admin.menu.index'));
+
+    $this->assertDatabaseHas('menu_items', ['name' => 'Menu Test Valid']);
+});

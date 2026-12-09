@@ -3,7 +3,7 @@
     pakai view yang sama untuk edit dengan action admin.menu.update + @method('PUT').
 --}}
 @php
-    $field = 'mt-1 block w-full rounded-xl border-line bg-page text-sm text-ink focus:border-espresso focus:ring-espresso';
+    $field = 'mt-1 block w-full rounded-xl border-line bg-page px-3.5 py-2.5 text-sm text-ink focus:border-espresso focus:ring-espresso';
 @endphp
 
 <x-admin-layout group="data" page="Setlist Menu" title="Tambah menu">
