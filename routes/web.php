@@ -53,3 +53,4 @@ require __DIR__.'/site/reviews.php';   // Seyla: Ulasan pelanggan
 require __DIR__.'/site/reservations.php'; // Arya: wizard reservasi
 require __DIR__.'/admin/seats.php';       // Arya: status kursi Room Map 3D admin
 require __DIR__.'/admin/reservations.php'; // Arya: Reservasi + Check-in admin
+require __DIR__.'/admin/users.php';        // Arya: Manajemen User (Data Tamu, Kelola Membership)
