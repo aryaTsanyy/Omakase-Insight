@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsurePinVerified;
+use App\Http\Requests\Auth\UpdatePinRequest;
 use App\Http\Requests\Auth\VerifyPinRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -60,5 +61,26 @@ class AdminPinController extends Controller
         $request->session()->put(EnsurePinVerified::SESSION_KEY, now()->toIso8601String());
 
         return redirect()->intended(route('admin.dashboard', absolute: false));
+    }
+
+    /**
+     * "Ganti PIN": keypad PIN lama → PIN baru → ulangi (Figma "00e/00f Lupa PIN" keypad, inside the admin layout).
+     */
+    public function edit(): View
+    {
+        return view('admin.pin.edit');
+    }
+
+    /**
+     * Save the new PIN (hashed by the User cast) and reset the wrong-PIN counter.
+     */
+    public function update(UpdatePinRequest $request): RedirectResponse
+    {
+        $request->user()->forceFill([
+            'pin' => $request->validated('pin'),
+            'pin_failed_attempts' => 0,
+        ])->save();
+
+        return redirect()->route('admin.dashboard')->with('success', 'PIN admin sudah diganti. Gunakan PIN baru saat membuka dashboard berikutnya.');
     }
 }

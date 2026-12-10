@@ -134,6 +134,9 @@
 
                         <div x-show="open" x-cloak x-transition.opacity class="absolute right-0 z-30 mt-2 w-48 rounded-2xl border border-line bg-surface p-2 shadow-glass-lg">
                             <a href="{{ route('profile.edit') }}" class="block rounded-xl px-3 py-2 text-sm text-ink hover:bg-sunken">Profil</a>
+                            @if ($user->isAdmin())
+                                <a href="{{ route('admin.pin.edit') }}" class="block rounded-xl px-3 py-2 text-sm text-ink hover:bg-sunken">Ganti PIN</a>
+                            @endif
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
                                 <button type="submit" class="block w-full rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-sunken">Keluar</button>
