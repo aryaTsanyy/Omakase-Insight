@@ -104,7 +104,7 @@
 
         <div class="flex max-w-[880px] flex-col gap-1 text-center">
             <p class="text-sm text-ink-secondary">Arrive on time. We wait up to 10 minutes after the start. Phones face down, the bar is for the people at it.</p>
-            <p class="text-caption text-ink-secondary">Simpan kode <strong class="font-medium text-ink">{{ $reservation->code }}</strong> dan nomor WhatsApp-mu untuk Cek Reservasi atau pembatalan (paling lambat 1 jam sebelum sesi).</p>
+            <p class="text-caption text-ink-secondary">Simpan kode <strong class="font-medium text-ink">{{ $reservation->code }}</strong> dan nomor WhatsApp-mu untuk <a href="{{ route('site.reservations.check') }}" class="underline">Cek Reservasi</a> atau <a href="{{ route('site.reservations.manage', $reservation) }}" class="underline">pembatalan</a> (paling lambat 1 jam sebelum sesi).</p>
         </div>
 
         <div class="flex flex-wrap justify-center gap-3 print:hidden">
