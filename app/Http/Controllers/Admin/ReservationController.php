@@ -6,16 +6,24 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CancelReservationRequest;
 use App\Http\Requests\Admin\ReservationIndexRequest;
 use App\Http\Requests\Admin\SettleReservationRequest;
+use App\Http\Requests\Admin\StoreReservationRequest;
 use App\Http\Requests\Admin\UpdateReservationRequest;
 use App\Models\Guest;
+use App\Models\OmakaseSession;
 use App\Models\Reservation;
+use App\Models\Seat;
+use App\Services\SeatStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
  * Admin reservations (Figma page "Admin": Daftar Reservasi 96:1549, Detail Reservasi 120:2083).
- * Reservations are created by guests in the wizard; the admin reads, marks paid, records attendance and cancels.
+ * Guests book in the wizard; the admin reads, marks paid, records attendance, cancels, and adds walk-in or phone
+ * reservations ("Tambah reservasi", no Figma frame: it follows the admin form style).
  */
 class ReservationController extends Controller
 {
@@ -28,6 +36,111 @@ class ReservationController extends Controller
     public function index(ReservationIndexRequest $request): View
     {
         return view('admin.reservations.index', $this->listData($request) + ['selected' => null]);
+    }
+
+    /**
+     * "Tambah reservasi": the form, with the bar seats of each upcoming Omakase session (a started session stays
+     * open until it ends, for walk-ins). Daily café seats are checked live against /api/cafe/seats.
+     */
+    public function create(SeatStatus $seatStatus): View
+    {
+        $now = now();
+
+        $sessions = OmakaseSession::query()
+            ->whereDate('date', '>=', $now->toDateString())
+            ->whereDate('date', '<=', $now->copy()->addDays(30)->toDateString())
+            ->where('is_closed', false)
+            ->orderBy('date')
+            ->orderBy('start_time')
+            ->get()
+            ->filter(fn (OmakaseSession $session): bool => Carbon::parse($session->date->toDateString().' '.$session->start_time)
+                ->addMinutes($session->duration_minutes)
+                ->isFuture())
+            ->take(12)
+            ->map(fn (OmakaseSession $session): array => [
+                'id' => $session->id,
+                'label' => $session->date->locale('id')->translatedFormat('D, j M').' · '.substr($session->start_time, 0, 5),
+                'seats' => $seatStatus->forSession($session, allowStarted: true)->pluck('status', 'code'),
+            ])
+            ->values();
+
+        $start = $now->copy()->setMinute($now->minute < 30 ? 0 : 30);
+
+        return view('admin.reservations.create', [
+            'sessions' => $sessions,
+            'payments' => StoreReservationRequest::PAYMENTS,
+            'cafeDefaults' => ['date' => $now->toDateString(), 'start' => $start->format('H:i'), 'hours' => 1],
+            'startTimes' => collect(range(0, 47))->map(fn (int $slot): string => sprintf('%02d:%02d', intdiv($slot, 2), $slot % 2 * 30))->all(),
+        ]);
+    }
+
+    /**
+     * Save a walk-in or phone reservation as confirmed. The seat rows are locked and their status computed again,
+     * so the admin and a guest in the wizard can never get the same seat.
+     */
+    public function store(StoreReservationRequest $request, SeatStatus $seatStatus): RedirectResponse
+    {
+        $data = $request->validated();
+        $codes = $request->seatCodes();
+
+        $reservation = DB::transaction(function () use ($request, $data, $codes, $seatStatus): ?Reservation {
+            $seats = Seat::whereIn('code', $codes)->lockForUpdate()->get();
+
+            if (SeatStatus::unavailable($request->seatStatuses($seatStatus), $codes) !== []) {
+                return null;
+            }
+
+            $guest = Guest::resolveForBooking(null, $data);
+            $startsAt = $request->visitStartsAt();
+            $isOmakase = $request->isOmakase();
+            $total = $isOmakase ? Reservation::OMAKASE_SEAT_PRICE * $seats->count() : 0;
+            $isWalkIn = $request->boolean('walk_in');
+
+            $reservation = Reservation::create([
+                'guest_id' => $guest->id,
+                'service_type' => $isOmakase ? Reservation::SERVICE_OMAKASE : Reservation::SERVICE_DAILY_CAFE,
+                'omakase_session_id' => $request->session()?->id,
+                'date' => $startsAt->toDateString(),
+                'start_time' => $startsAt->format('H:i:s'),
+                'end_time' => $request->visitEndsAt()->format('H:i:s'),
+                'duration_hours' => $isOmakase ? null : $request->visitHours(),
+                'guest_count' => $seats->count(),
+                'notes' => $data['notes'] ?? null,
+                'status' => Reservation::STATUS_CONFIRMED,
+                'payment_status' => match (true) {
+                    ! $isOmakase => 'pay_at_venue',
+                    $data['payment'] === 'paid' => 'paid',
+                    default => 'unpaid',
+                },
+                'total_amount' => $total,
+                'dp_amount' => intdiv($total, 2),
+                'attendance' => $isWalkIn ? 'present' : 'pending',
+                'checked_in_at' => $isWalkIn ? now() : null,
+            ]);
+
+            $reservation->seats()->attach($seats->pluck('id'));
+
+            if ($isOmakase) {
+                $reservation->payments()->create([
+                    'type' => $data['payment'] === 'paid' ? 'settlement' : 'dp',
+                    'method' => 'on_site',
+                    'amount' => $data['payment'] === 'paid' ? $total : $reservation->dp_amount,
+                    'status' => 'success',
+                    'reference' => 'ADM-'.Str::upper(Str::random(8)),
+                    'paid_at' => now(),
+                ]);
+            }
+
+            return $reservation;
+        });
+
+        if ($reservation === null) {
+            return back()->withInput()->withErrors(['seats' => 'Kursi baru saja dipesan tamu lain. Pilih kursi lain.']);
+        }
+
+        return redirect()
+            ->route('admin.reservations.show', $reservation->code)
+            ->with('success', 'Reservasi '.$reservation->code.' untuk '.$reservation->guest->name.' tersimpan dan terkonfirmasi.');
     }
 
     /**
