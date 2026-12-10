@@ -34,13 +34,15 @@ class SeatStatus
     ];
 
     /**
-     * Status of the bar seats (B1–B3) for one Omakase session.
+     * Status of the bar seats (B1–B3) for one Omakase session. With $allowStarted (admin walk-in) a session that has
+     * started but not ended yet is still open.
      *
      * @return Collection<int, array{code: string, zone: string, status: string, held_until: Carbon|null, reservation: Reservation|null}>
      */
-    public function forSession(OmakaseSession $session): Collection
+    public function forSession(OmakaseSession $session, bool $allowStarted = false): Collection
     {
         $startsAt = Carbon::parse($session->date->toDateString().' '.$session->start_time);
+        $closesAt = $allowStarted ? $startsAt->copy()->addMinutes($session->duration_minutes) : $startsAt;
 
         $reservations = $session->reservations()
             ->active()
@@ -50,7 +52,7 @@ class SeatStatus
         return $this->build(
             Seat::where('zone', Seat::ZONE_BAR)->orderBy('sort_order')->get(),
             $reservations,
-            isBlocked: $session->is_closed || $startsAt->isPast(),
+            isBlocked: $session->is_closed || $closesAt->isPast(),
         );
     }
 
@@ -73,10 +75,11 @@ class SeatStatus
 
     /**
      * Status of the shared table seats (T1–T5) for a Daily café visit on a date, from a start time, for some hours.
+     * With $allowStarted (admin walk-in) a visit whose start time has just passed is still open.
      *
      * @return Collection<int, array{code: string, zone: string, status: string, held_until: Carbon|null, reservation: Reservation|null}>
      */
-    public function forCafe(Carbon|string $date, string $startTime, int $hours): Collection
+    public function forCafe(Carbon|string $date, string $startTime, int $hours, bool $allowStarted = false): Collection
     {
         $startsAt = Carbon::parse(Carbon::parse($date)->toDateString().' '.$startTime);
         $endsAt = $startsAt->copy()->addHours($hours);
@@ -90,7 +93,7 @@ class SeatStatus
         return $this->build(
             Seat::where('zone', Seat::ZONE_TABLE)->orderBy('sort_order')->get(),
             $reservations,
-            isBlocked: $startsAt->isPast() || ! static::isCafeOpen($startsAt, $endsAt),
+            isBlocked: ($startsAt->isPast() && ! $allowStarted) || ! static::isCafeOpen($startsAt, $endsAt),
         );
     }
 

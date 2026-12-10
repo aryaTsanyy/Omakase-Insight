@@ -117,8 +117,13 @@
                     @endif
                 </div>
 
+                {{-- Slot opsional di kiri Profile Pill, mis. pill Pengingat di dashboard. --}}
+                @isset($actions)
+                    <div class="ml-auto flex items-start gap-3">{{ $actions }}</div>
+                @endisset
+
                 @if ($user)
-                    <div class="relative ml-auto" x-data="{ open: false }" @click.outside="open = false">
+                    <div @class(['relative', 'ml-auto' => ! isset($actions)]) x-data="{ open: false }" @click.outside="open = false">
                         <button type="button" @click="open = ! open" :aria-expanded="open.toString()" class="glass flex items-center gap-2.5 rounded-[26px] py-1.5 pl-1.5 pr-4 text-left">
                             <span class="flex size-8 items-center justify-center rounded-2xl bg-inverse text-caption text-ink-inverse">{{ $initials($user->name) }}</span>
                             <span class="flex flex-col text-caption">

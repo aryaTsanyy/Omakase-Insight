@@ -79,3 +79,41 @@ test('langkah pilih kursi memakai Room Map 3D dengan tombol kursi cadangan', fun
         ->assertSee(route('api.seats.omakase', $this->session), false)
         ->assertSee('data-room-map-seat="B1"', false);
 });
+
+test('status kursi admin membawa label per mode dashboard: pembayaran, check-in, dan sesi', function () {
+    $nadia = Guest::factory()->create(['name' => 'Nadia Putri']);
+    $unpaid = Reservation::factory()->omakase($this->session)->create([
+        'guest_id' => $nadia->id,
+        'status' => Reservation::STATUS_CONFIRMED,
+        'hold_expires_at' => null,
+        'payment_status' => 'unpaid',
+        'total_amount' => 125000,
+        'dp_amount' => 62500,
+    ]);
+    $unpaid->seats()->attach(Seat::where('code', 'B1')->value('id'));
+
+    $now = now();
+    $cafe = Reservation::factory()->present()->create([
+        'guest_id' => Guest::factory()->create(['name' => 'Rara Anggraini'])->id,
+        'date' => $now->toDateString(),
+        'start_time' => $now->copy()->subMinutes(10)->format('H:i:s'),
+        'end_time' => $now->copy()->addHour()->format('H:i:s'),
+        'checked_in_at' => $now->copy()->setTime(11, 47),
+    ]);
+    $cafe->seats()->attach(Seat::where('code', 'T2')->value('id'));
+
+    $seats = collect($this->actingAsAdminWithPin(User::factory()->admin()->create())
+        ->getJson(route('admin.seats.status'))
+        ->assertOk()
+        ->json('data'))->keyBy('code');
+
+    expect($seats['B1']['modes'])->toBe([
+        'reservasi' => ['label' => 'Nadia · Belum lunas', 'tone' => 'danger'],
+        'pembayaran' => ['label' => 'Rp 62.500 · Sisa', 'tone' => 'danger'],
+        'checkin' => ['label' => 'Nadia · Belum hadir', 'tone' => 'danger'],
+        'sesi' => ['label' => 'Nadia · 10:00', 'tone' => 'danger'],
+    ])
+        ->and($seats['T2']['modes']['pembayaran'])->toBe(['label' => 'Bayar di tempat', 'tone' => 'dark'])
+        ->and($seats['T2']['modes']['checkin'])->toBe(['label' => 'Rara · Hadir 11:47', 'tone' => 'success'])
+        ->and($seats['B3']['modes'])->toBeNull();
+});

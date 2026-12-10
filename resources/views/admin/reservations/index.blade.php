@@ -45,8 +45,8 @@
                 </div>
             </div>
 
-            {{-- Reservasi baru (walk-in / via telepon) dibuat lewat wizard yang sama dengan tamu. --}}
-            <a href="{{ route('site.reservations.create') }}" class="rounded-xl bg-espresso px-4 py-[9px] text-label font-medium text-ink-inverse transition hover:opacity-90">Tambah reservasi</a>
+            {{-- Reservasi baru dari admin (walk-in / via telepon). --}}
+            <a href="{{ route('admin.reservations.create') }}" class="rounded-xl bg-espresso px-4 py-[9px] text-label font-medium text-ink-inverse transition hover:opacity-90">Tambah reservasi</a>
         </div>
 
         @if (session('success') && ! $selected)

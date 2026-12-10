@@ -3,27 +3,29 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-
-use App\Services\SeatStatus;
-use Illuminate\Support\Carbon;
-
+use App\Services\AdminDashboard;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
     /**
-
-     * Admin dashboard (owner only, after the PIN). The Room Map 3D polls admin.seats.status by itself; the session
-     * here is only for the heading above the map.
+     * Admin dashboard (Figma "Admin / 01b Dashboard (Room Map)" 94:1399), owner only after the PIN. The Room Map 3D
+     * polls admin.seats.status by itself; everything else is read from the database when the page opens.
      */
-    public function __invoke(): View
+    public function __invoke(Request $request, AdminDashboard $dashboard): View
     {
-        $session = SeatStatus::currentOrNextSession();
+        $next = $dashboard->nextSession();
 
         return view('admin.dashboard', [
-            'mapSession' => $session,
-            'mapSessionStartsAt' => $session ? Carbon::parse($session->date->toDateString().' '.$session->start_time) : null,
+            'summary' => $dashboard->today(),
+            'nextSession' => $next,
+            'unpaid' => $dashboard->unpaid(),
+            'upcoming' => $dashboard->upcoming(),
+            'activity' => $dashboard->activity(),
+            'composition' => $dashboard->seatComposition($next['session'] ?? null),
+            'dpPerDay' => $dashboard->dpPerSessionDay(),
+            'reminders' => $dashboard->reminders($request->user()),
         ]);
-
     }
 }
