@@ -17,7 +17,8 @@
     $rows = [
         'Kode' => '#'.$reservation->code,
         'Layanan' => Reservation::SERVICE_LABELS[$reservation->service_type],
-        'Tanggal' => $reservation->date->locale('id')->translatedFormat('D, j M Y').' · '.substr($reservation->start_time, 0, 5).' WIB',
+        'Tanggal' => $reservation->date->locale('id')->translatedFormat('D, j M Y').' · '.substr($reservation->start_time, 0, 5)
+            .($isOmakase ? '' : ' – '.substr($reservation->end_time, 0, 5)).' WIB',
         'Kursi' => $seatPlace,
     ];
 

@@ -1,6 +1,8 @@
-{{-- Langkah wizard (Figma: Stepper, Flow=Omakase, Device=Desktop/Mobile). Variabel: $current (1–4). --}}
+{{-- Langkah wizard (Figma: Stepper, Flow=Omakase/Daily café, Device=Desktop/Mobile). Variabel: $current, $flow ('omakase' default, 'cafe' = 3 langkah tanpa Payment). --}}
 @php
-    $steps = [1 => 'Visit & schedule', 2 => 'Take a seat', 3 => 'Guest form', 4 => 'Payment'];
+    $steps = ($flow ?? 'omakase') === 'cafe'
+        ? [1 => 'Visit & schedule', 2 => 'Take a seat', 3 => 'Your details']
+        : [1 => 'Visit & schedule', 2 => 'Take a seat', 3 => 'Guest form', 4 => 'Payment'];
 @endphp
 <div class="flex justify-center">
     {{-- Desktop --}}

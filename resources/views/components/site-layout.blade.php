@@ -19,12 +19,23 @@
         <link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300;500&family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;700&display=swap" rel="stylesheet">
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+        {{--
+            Pindah halaman di situs publik (ganti bulan, langkah wizard berikutnya) memudar 250 ms seperti Dissolve di
+            prototipe Figma, tanpa layar kosong di antaranya. Browser yang belum mendukung View Transitions berpindah biasa.
+        --}}
+        <style>
+            @media (prefers-reduced-motion: no-preference) {
+                @view-transition { navigation: auto; }
+                ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 250ms; animation-timing-function: ease-out; }
+            }
+        </style>
     </head>
     <body class="bg-page font-sans text-ink antialiased">
         <div class="flex min-h-screen flex-col">
             @if ($wizard)
             {{-- Navbar wizard (Figma: Navbar / Type=Non-member dan Type=Member) --}}
-            <header class="sticky top-0 z-40 border-b border-line bg-page" x-data="{ open: false }">
+            <header class="sticky top-0 z-40 border-b border-line bg-page [view-transition-name:site-header]" x-data="{ open: false }">
                 <nav class="flex h-[72px] items-center justify-between gap-4 px-4 lg:px-12">
                     <a href="{{ url('/') }}" class="whitespace-nowrap font-display text-title font-medium text-ink">Omakase Insight</a>
 
