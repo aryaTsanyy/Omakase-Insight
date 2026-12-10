@@ -8,3 +8,11 @@
 |
 | Route::get('schedule', [ScheduleController::class, 'index'])->name('api.schedule.index'); // ?from=&to=
 */
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Api\ScheduleController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('schedule', [ScheduleController::class, 'index'])
+    ->name('api.schedule.index');
