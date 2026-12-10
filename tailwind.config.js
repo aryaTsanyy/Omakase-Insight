@@ -72,6 +72,10 @@ export default {
                 glass: '0px 8px 24px 0px rgba(43, 36, 31, 0.08)',
                 'glass-lg': '0px 8px 24px 0px rgba(43, 36, 31, 0.12)',
             },
+            // Easing bersama untuk panel, dialog, dan banner admin (masuk halus, tanpa pantulan).
+            transitionTimingFunction: {
+                soft: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            },
             dropShadow: {
                 navbar: '0px 25px 25px rgba(0, 0, 0, 0.25)',
             },

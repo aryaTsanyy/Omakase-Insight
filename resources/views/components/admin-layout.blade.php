@@ -26,7 +26,9 @@
     >
         {{-- Admin Rail --}}
         <nav class="glass fixed left-6 top-6 z-40 flex flex-col items-center gap-2 rounded-[28px] p-3" aria-label="Navigasi admin" @click.outside="flyout = null">
-            <a href="{{ $linkTo('admin.dashboard') }}" class="flex size-10 items-center justify-center rounded-xl border border-line-strong font-display text-title font-medium text-ink" aria-label="Omakase Insight admin">O</a>
+            <a href="{{ $linkTo('admin.dashboard') }}" class="flex size-10 items-center justify-center rounded-xl border border-line-strong text-ink transition hover:bg-sunken" aria-label="Omakase Insight admin">
+                <x-brand-mark class="h-[22px] w-[23px]" />
+            </a>
             <span class="h-px w-6 bg-line" aria-hidden="true"></span>
 
             @foreach ($navigation as $key => $navGroup)

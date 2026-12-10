@@ -26,15 +26,21 @@ class CafeHourController extends Controller
             : $this->normalizeTime($validated['close_time']);
 
         if (! empty($validated['date'])) {
-            CafeHourOverride::query()->updateOrCreate(
-                ['date' => $validated['date']],
-                [
-                    'open_time' => $openTime,
-                    'close_time' => $closeTime,
-                    'is_closed' => $isClosed,
-                    'preset' => $validated['preset'] ?? null,
-                ],
-            );
+            $dates = collect([$validated['date'], ...($validated['apply_dates'] ?? [])])
+                ->map(fn (string $date): string => Carbon::parse($date, 'Asia/Jakarta')->toDateString())
+                ->unique();
+
+            foreach ($dates as $date) {
+                CafeHourOverride::query()->updateOrCreate(
+                    ['date' => $date],
+                    [
+                        'open_time' => $openTime,
+                        'close_time' => $closeTime,
+                        'is_closed' => $isClosed,
+                        'preset' => $validated['preset'] ?? null,
+                    ],
+                );
+            }
 
             $week = Carbon::parse($validated['date'], 'Asia/Jakarta')
                 ->startOfWeek(Carbon::MONDAY)
@@ -42,7 +48,10 @@ class CafeHourController extends Controller
 
             return redirect()
                 ->route('admin.schedule.index', ['week' => $week])
-                ->with('success', 'Pengaturan jam café pada tanggal tersebut berhasil disimpan.');
+                ->with('open_day', $request->input('_open_day'))
+                ->with('success', $dates->count() > 1
+                    ? "Pengaturan jam café berhasil disimpan untuk {$dates->count()} tanggal."
+                    : 'Pengaturan jam café pada tanggal tersebut berhasil disimpan.');
         }
 
         if (! empty($validated['day_of_week'])) {
@@ -75,7 +84,8 @@ class CafeHourController extends Controller
         $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
 
         CafeHourOverride::query()
-            ->whereBetween('date', [$weekStart->toDateString(), $weekEnd->toDateString()])
+            ->whereDate('date', '>=', $weekStart->toDateString())
+            ->whereDate('date', '<=', $weekEnd->toDateString())
             ->delete();
 
         return redirect()
@@ -85,6 +95,6 @@ class CafeHourController extends Controller
 
     private function normalizeTime(string $time): string
     {
-        return strlen($time) === 5 ? $time . ':00' : $time;
+        return strlen($time) === 5 ? $time.':00' : $time;
     }
 }

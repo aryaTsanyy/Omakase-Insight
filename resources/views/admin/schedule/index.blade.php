@@ -42,6 +42,7 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
         $overridesByDate = collect($cafeHourOverrides ?? [])->keyBy(
             fn ($item) => \Illuminate\Support\Carbon::parse($item->date)->toDateString()
         );
+        $cafeReservationCounts = collect($cafeReservationCounts ?? []);
         $sessionsByDate = collect($sessions ?? [])->groupBy(
             fn ($item) => \Illuminate\Support\Carbon::parse($item->date)->toDateString()
         );
@@ -128,15 +129,11 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
 
         {{-- Flash Message Sukses & Error --}}
         @if (session('success'))
-            <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm text-emerald-900">
-                <span class="font-semibold">Berhasil:</span> {{ session('success') }}
-            </div>
+            <x-admin.flash type="success" :message="session('success')" />
         @endif
 
         @if (session('error'))
-            <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm text-red-900">
-                <span class="font-semibold">Perhatian:</span> {{ session('error') }}
-            </div>
+            <x-admin.flash type="error" :message="session('error')" />
         @endif
 
         {{-- Baris Ringkasan Aturan di Atas Grid --}}
@@ -199,7 +196,10 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
 
                     $totalDaySessions = $daySessions->count();
                     $openDaySessions = $daySessions->filter(fn ($s) => ! $s->is_closed)->count();
-                    $totalBookedDay = (int) $daySessions->sum(fn ($s) => (int) ($s->active_reservations_count ?? 0));
+                    $isOmakaseDayClosed = $totalDaySessions > 0 && $openDaySessions === 0;
+                    $openSessionBookings = (int) $daySessions
+                        ->reject(fn ($s) => (bool) $s->is_closed)
+                        ->sum(fn ($s) => (int) ($s->active_reservations_count ?? 0));
                     $closedWithBookings = (int) $daySessions
                         ->filter(fn ($s) => (bool) $s->is_closed && (int) ($s->active_reservations_count ?? 0) > 0)
                         ->sum(fn ($s) => (int) ($s->active_reservations_count ?? 0));
@@ -218,6 +218,8 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                             $cafeBadgeText = 'Libur';
                             $cafeBadgeStyle = 'bg-red-100 text-red-800';
                             $cafeTimeDisplay = 'Tutup';
+                        } elseif ($override->preset === 'Standar') {
+                            $cafeTimeDisplay = substr((string) $override->open_time, 0, 5) . ' – ' . substr((string) $override->close_time, 0, 5);
                         } else {
                             $cafeBadgeText = $override->preset ? 'Diubah · ' . $override->preset : 'Diubah';
                             $cafeBadgeStyle = 'bg-espresso text-ink-inverse';
@@ -233,6 +235,8 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                             $cafeTimeDisplay = substr((string) $standardHour->open_time, 0, 5) . ' – ' . substr((string) $standardHour->close_time, 0, 5);
                         }
                     }
+
+                    $cafeBookingsToContact = $isCafeClosed ? (int) $cafeReservationCounts->get($dateStr, 0) : 0;
 
                     $cardHighlightClass = $isToday
                         ? 'border-espresso ring-2 ring-espresso/20 bg-surface'
@@ -271,7 +275,11 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                                 <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
                                     Omakase
                                 </span>
-                                @if ($totalDaySessions > 0)
+                                @if ($isOmakaseDayClosed)
+                                    <span class="text-[11px] font-semibold text-ink">
+                                        Tutup
+                                    </span>
+                                @elseif ($totalDaySessions > 0)
                                     <span class="text-[11px] font-medium text-espresso">
                                         {{ $openDaySessions }} dari {{ $totalDaySessions }} sesi
                                     </span>
@@ -298,25 +306,30 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                                             x-on:click.prevent="$dispatch('open-modal', 'edit-session-{{ $sessionItem->id }}')"
                                             title="{{ $sessionItem->shared_topic }} · Brewer: {{ $sessionItem->brewer_name }} ({{ $bookedCount }}/{{ $capCount }} kursi)"
                                             class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition {{ $sessionItem->is_closed
-                                                ? 'border-red-200 bg-red-50 text-red-700 line-through'
+                                                ? 'border-red-200 bg-red-50 text-red-700'
                                                 : ($isFull
-                                                    ? 'border-amber-200 bg-amber-50 text-amber-900 line-through'
+                                                    ? 'border-amber-200 bg-amber-50 text-amber-900'
                                                     : 'border-line bg-page text-ink hover:border-espresso') }}"
                                         >
-                                            <span>{{ $slotStr }}</span>
+                                            @if ($sessionItem->is_closed)
+                                                <s>{{ $slotStr }}</s>
+                                                <span class="sr-only">(ditutup)</span>
+                                            @else
+                                                <span>{{ $slotStr }}</span>
+                                            @endif
                                         </button>
                                     @endforeach
                                 </div>
 
                                 {{-- Ringkasan Reservasi / Peringatan Tutup --}}
-                                <p class="text-[11px] text-ink-secondary">
-                                    {{ $totalBookedDay }} reservasi aktif
-                                </p>
+                                @unless ($isOmakaseDayClosed)
+                                    <p class="text-[11px] text-ink-secondary">
+                                        {{ $openSessionBookings }} reservasi
+                                    </p>
+                                @endunless
 
                                 @if ($closedWithBookings > 0)
-                                    <div class="rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] text-red-800 leading-snug">
-                                        {{ $closedWithBookings }} tamu perlu dihubungi (sesi ditutup).
-                                    </div>
+                                    @include('admin.schedule._contact-warning', ['count' => $closedWithBookings])
                                 @endif
                             @endif
                         </div>
@@ -335,6 +348,10 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                             <p class="text-xs font-semibold {{ $isCafeClosed ? 'text-red-700' : 'text-ink' }}">
                                 {{ $cafeTimeDisplay }}
                             </p>
+
+                            @if ($cafeBookingsToContact > 0)
+                                @include('admin.schedule._contact-warning', ['count' => $cafeBookingsToContact])
+                            @endif
                         </div>
                     </div>
 
@@ -372,294 +389,458 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
     </div>
 
     {{-- ===================================================================== --}}
-    {{-- MODAL KELOLA PER HARI (SESI OMAKASE HARI INI + JAM DAILY CAFÉ)        --}}
+    {{-- PANEL ATUR HARI (GESER DARI KANAN): SESI OMAKASE + JAM CAFÉ HARIAN     --}}
     {{-- ===================================================================== --}}
+    @php
+        /** Preset jam Café harian: [jam buka, jam tutup]. "Standar" mengikuti jam standar hari itu, "Tutup" = libur. */
+        $cafePresetTimes = [
+            'Siang' => ['10:00', '17:00'],
+            'Malam' => ['17:00', '22:00'],
+            'Seharian' => ['08:00', '22:00'],
+        ];
+        $cafeTimeOptions = collect(range(6 * 60, 23 * 60 + 30, 30))
+            ->map(fn (int $minutes) => sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60));
+    @endphp
+
     @foreach ($weekDays as $dayDate)
         @php
             $dateStr = $dayDate->toDateString();
             $isoDay = $dayDate->dayOfWeekIso;
             $isWeekend = in_array($isoDay, [6, 7], true);
+            $isPastDay = $dayDate->lessThan($today);
             $daySessions = $sessionsByDate->get($dateStr, collect())->sortBy('start_time')->values();
+            $openSessionCount = $daySessions->reject(fn ($s) => (bool) $s->is_closed)->count();
+            $openSessionBookingCount = (int) $daySessions
+                ->reject(fn ($s) => (bool) $s->is_closed)
+                ->sum(fn ($s) => (int) ($s->active_reservations_count ?? 0));
+            $usedSlots = $daySessions->map(fn ($s) => substr((string) $s->start_time, 0, 5))->all();
+            $availableSlots = array_values(array_diff($standardBatches, $usedSlots));
+            $seatsPerSession = (int) ($daySessions->first()->capacity ?? 3);
+
             $override = $overridesByDate->get($dateStr);
             $standardHour = $cafeHoursByDay->get($isoDay);
-            $isDayModalOpen = old('_form_type') === 'day_override_' . $dateStr
-                || old('_form_type') === 'quick_store_session_' . $dateStr;
+            $isStandardClosed = (bool) ($standardHour?->is_closed ?? false);
+            $standardOpen = $standardHour && $standardHour->open_time ? substr((string) $standardHour->open_time, 0, 5) : ($isWeekend ? '17:00' : '08:00');
+            $standardClose = $standardHour && $standardHour->close_time ? substr((string) $standardHour->close_time, 0, 5) : ($isWeekend ? '20:00' : '19:00');
+
+            $isCafeFormOld = old('_form_type') === 'day_override_' . $dateStr;
+            $isQuickStoreOld = old('_form_type') === 'quick_store_session_' . $dateStr;
+
+            if ($isCafeFormOld) {
+                $initialClosed = (bool) old('is_closed');
+                $initialPreset = old('preset');
+                $initialOpen = old('open_time', $standardOpen);
+                $initialClose = old('close_time', $standardClose);
+            } elseif ($override) {
+                $initialClosed = (bool) $override->is_closed;
+                $initialPreset = $override->preset ?? ($override->is_closed ? 'Tutup' : null);
+                $initialOpen = $override->open_time ? substr((string) $override->open_time, 0, 5) : $standardOpen;
+                $initialClose = $override->close_time ? substr((string) $override->close_time, 0, 5) : $standardClose;
+            } else {
+                $initialClosed = $isStandardClosed;
+                $initialPreset = $isStandardClosed ? 'Tutup' : 'Standar';
+                $initialOpen = $standardOpen;
+                $initialClose = $standardClose;
+            }
+
+            $dayPresetTimes = ['Standar' => $isStandardClosed ? null : [$standardOpen, $standardClose]] + $cafePresetTimes + ['Tutup' => null];
+            $dayTimeOptions = $cafeTimeOptions->merge([$initialOpen, $initialClose])->unique()->sort()->values();
+            $otherWeekDays = $weekDays->reject(fn ($d) => $d->toDateString() === $dateStr || $d->lessThan($today));
+
+            $isDayPanelOpen = $isCafeFormOld || $isQuickStoreOld || session('open_day') === $dateStr;
         @endphp
 
-        <x-modal name="manage-day-{{ $dateStr }}" :show="$isDayModalOpen" focusable>
-            <div class="p-6 text-left space-y-6 bg-surface max-h-[85vh] overflow-y-auto">
-                <div class="flex items-start justify-between gap-3 border-b border-line pb-3">
-                    <div>
-                        <h3 class="font-display text-lg font-semibold text-ink">
-                            Atur jadwal &middot; {{ $dayDate->locale('id')->translatedFormat('l, d F Y') }}
-                        </h3>
-                        <p class="text-xs text-ink-secondary mt-0.5">
-                            Kelola sesi Omakase dan jam operasional Daily café khusus untuk tanggal ini.
+        <x-slide-over name="manage-day-{{ $dateStr }}" :show="$isDayPanelOpen" label="Atur jadwal {{ $dayDate->locale('id')->translatedFormat('l, d F') }}">
+            <div
+                class="flex h-full min-h-0 flex-col"
+                x-data="{
+                    preset: @js($initialPreset),
+                    openTime: @js($initialOpen),
+                    closeTime: @js($initialClose),
+                    closed: @js($initialClosed),
+                    dirty: @js($isCafeFormOld),
+                    applying: @js($isCafeFormOld && ! empty(old('apply_dates'))),
+                    applyDates: @js($isCafeFormOld ? array_values((array) old('apply_dates', [])) : []),
+                    addingSession: @js($isQuickStoreOld),
+                    presets: @js($dayPresetTimes),
+                    choosePreset(name) {
+                        this.preset = name;
+                        this.dirty = true;
+                        const times = this.presets[name];
+                        this.closed = times === null;
+                        if (times) { this.openTime = times[0]; this.closeTime = times[1]; }
+                    },
+                    toMinutes(time) { const [h, m] = time.split(':').map(Number); return h * 60 + m; },
+                    lastBooking(hours) {
+                        if (this.closed || ! this.openTime || ! this.closeTime) { return '–'; }
+                        const minutes = this.toMinutes(this.closeTime) - hours * 60;
+                        if (minutes < this.toMinutes(this.openTime)) { return '–'; }
+                        return String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+                    },
+                    toggleApply() {
+                        this.applying = ! this.applying;
+                        if (this.applying) { this.$nextTick(() => this.$refs.applyBox?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })); }
+                    },
+                    finish() {
+                        if (this.dirty || this.applyDates.length > 0) { this.$refs.cafeForm.requestSubmit(); return; }
+                        this.$dispatch('close');
+                    },
+                }"
+            >
+                {{-- Header (menempel) --}}
+                <div class="shrink-0 flex items-start justify-between gap-4 border-b border-line/70 px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
+                    <div class="min-w-0">
+                        <h2 class="font-display text-[26px] font-semibold leading-tight text-ink">
+                            {{ $dayDate->locale('id')->translatedFormat('l, d M') }}
+                        </h2>
+                        <p class="mt-1 text-xs text-ink-secondary">
+                            Atur Omakase dan Café untuk hari ini
                         </p>
                     </div>
                     <button
                         type="button"
                         x-on:click="$dispatch('close')"
-                        class="rounded-full p-1 text-ink-secondary hover:bg-sunken hover:text-ink"
+                        class="-mr-1.5 rounded-full p-1.5 text-ink hover:bg-sunken transition"
+                        aria-label="Tutup panel"
                     >
-                        &times;
+                        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                        </svg>
                     </button>
                 </div>
 
-                {{-- Bagian A: Daftar Sesi Omakase pada Tanggal Ini --}}
-                <div class="space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h4 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-                            Sesi Omakase pada tanggal ini
-                        </h4>
-                    </div>
+                {{-- Isi (satu-satunya bagian yang di-scroll) --}}
+                <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-10 pt-4 sm:px-6 space-y-6">
+                    {{-- Bagian Omakase --}}
+                    <section class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-3">
+                            <h3 class="text-[13px] font-medium text-ink">
+                                Omakase &middot; {{ $seatsPerSession }} kursi per sesi
+                            </h3>
 
-                    @if ($daySessions->isNotEmpty())
-                        <div class="space-y-2">
-                            @foreach ($daySessions as $dSession)
-                                @php
-                                    $dSlot = substr((string) $dSession->start_time, 0, 5);
-                                    $dBooked = (int) ($dSession->active_reservations_count ?? 0);
-                                    $dCap = (int) ($dSession->capacity ?? 3);
-                                @endphp
-                                <div class="rounded-2xl border border-line bg-page p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                                    <div class="space-y-0.5">
-                                        <div class="flex items-center gap-2">
-                                            <span class="font-semibold text-sm text-ink">{{ $dSlot }} WIB</span>
-                                            @if ($dSession->is_closed)
-                                                <span class="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-800">
-                                                    Ditutup
-                                                </span>
+                            @if (! $isPastDay && $openSessionCount > 0)
+                                <form
+                                    method="POST"
+                                    action="{{ route('admin.schedule.close-day') }}"
+                                    onsubmit="return confirm('{{ $openSessionBookingCount > 0 ? 'Masih ada ' . $openSessionBookingCount . ' reservasi di sesi yang buka. Reservasi tetap tersimpan dan tamu perlu dihubungi. Tutup semua sesi?' : 'Tutup semua sesi Omakase pada tanggal ini?' }}')"
+                                >
+                                    @csrf
+                                    <input type="hidden" name="date" value="{{ $dateStr }}">
+                                    <input type="hidden" name="_open_day" value="{{ $dateStr }}">
+                                    <button type="submit" class="text-[13px] text-ink-secondary hover:text-ink hover:underline">
+                                        Tutup semua sesi
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+
+                        @forelse ($daySessions as $dSession)
+                            @php
+                                $dSlot = substr((string) $dSession->start_time, 0, 5);
+                                $dBooked = (int) ($dSession->active_reservations_count ?? 0);
+                                $dSeatsTaken = (int) $dSession->reservations->sum('seats_count');
+                                $dCap = (int) ($dSession->capacity ?? 3);
+                                $dIsClosed = (bool) $dSession->is_closed;
+                                $dConfirm = ! $dIsClosed && $dBooked > 0
+                                    ? 'Sesi ' . $dSlot . ' sudah punya ' . $dBooked . ' reservasi. Hubungi tamu lebih dulu, reservasi tetap tersimpan. Tutup sesi ini?'
+                                    : null;
+                            @endphp
+                            <div class="rounded-2xl bg-sunken px-4 py-3">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="min-w-0 space-y-0.5">
+                                        <p class="text-sm font-medium text-ink">
+                                            @if ($dIsClosed)
+                                                <s>{{ $dSlot }}</s>
                                             @else
-                                                <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
-                                                    Buka ({{ $dBooked }}/{{ $dCap }} kursi)
-                                                </span>
+                                                {{ $dSlot }}
                                             @endif
-                                        </div>
-                                        <p class="text-xs font-medium text-ink">{{ $dSession->shared_topic }}</p>
-                                        <p class="text-xs text-ink-secondary">Brewer: {{ $dSession->brewer_name }}</p>
-                                        @if ($dSession->is_closed && $dSession->closed_reason)
-                                            <p class="text-xs text-red-700">Alasan: {{ $dSession->closed_reason }}</p>
+                                        </p>
+
+                                        @if ($dIsClosed && $dBooked > 0)
+                                            @include('admin.schedule._contact-warning', ['count' => $dBooked, 'size' => 'text-xs'])
+                                        @elseif ($dIsClosed)
+                                            <p class="text-xs text-ink-secondary">
+                                                Ditutup{{ $dSession->closed_reason ? ' · ' . $dSession->closed_reason : '' }}
+                                            </p>
+                                        @elseif ($dSeatsTaken > 0)
+                                            <p class="text-xs text-ink-secondary">{{ $dSeatsTaken }} dari {{ $dCap }} kursi terisi</p>
+                                        @else
+                                            <p class="text-xs text-ink-secondary">Belum ada reservasi</p>
                                         @endif
                                     </div>
 
-                                    <div class="flex items-center gap-2 shrink-0">
+                                    <form
+                                        method="POST"
+                                        action="{{ route('admin.schedule.toggle', $dSession) }}"
+                                        class="shrink-0"
+                                        @if ($dConfirm) onsubmit="return confirm(@js($dConfirm))" @endif
+                                    >
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="_open_day" value="{{ $dateStr }}">
+                                        <button
+                                            type="submit"
+                                            role="switch"
+                                            aria-checked="{{ $dIsClosed ? 'false' : 'true' }}"
+                                            aria-label="{{ $dIsClosed ? 'Buka' : 'Tutup' }} sesi {{ $dSlot }}"
+                                            @disabled($isPastDay)
+                                            class="relative inline-flex h-7 w-12 items-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-50 {{ $dIsClosed ? 'bg-ink-disabled' : 'bg-espresso' }}"
+                                        >
+                                            <span class="inline-block h-5 w-5 rounded-full bg-surface shadow transition {{ $dIsClosed ? 'translate-x-1' : 'translate-x-6' }}"></span>
+                                        </button>
+                                    </form>
+                                </div>
+
+                                <div class="mt-2 flex items-center justify-between gap-3 border-t border-line/70 pt-2 text-[11px]">
+                                    <p class="min-w-0 truncate text-ink-secondary" title="{{ $dSession->shared_topic }} · Brewer: {{ $dSession->brewer_name }}">
+                                        {{ $dSession->brewer_name }}@if ($dSession->shared_topic) &middot; {{ $dSession->shared_topic }}@endif
+                                    </p>
+                                    <div class="flex shrink-0 items-center gap-3 font-semibold">
                                         <button
                                             type="button"
                                             x-on:click="$dispatch('close'); $dispatch('open-modal', 'edit-session-{{ $dSession->id }}')"
-                                            class="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-sunken transition"
+                                            class="text-espresso hover:underline"
                                         >
-                                            Ubah / Tutup
+                                            Ubah
                                         </button>
-
                                         <form
                                             method="POST"
                                             action="{{ route('admin.schedule.destroy', $dSession) }}"
-                                            onsubmit="return confirm('{{ $dBooked > 0 ? 'Sesi ini memiliki ' . $dBooked . ' reservasi aktif dan tidak dapat dihapus. Lanjutkan?' : 'Yakin ingin menghapus sesi pukul ' . $dSlot . ' ini?' }}')"
+                                            onsubmit="return confirm(@js($dBooked > 0 ? 'Sesi ini memiliki ' . $dBooked . ' reservasi aktif dan tidak dapat dihapus. Lanjutkan?' : 'Yakin ingin menghapus sesi pukul ' . $dSlot . ' ini?'))"
                                         >
                                             @csrf
                                             @method('DELETE')
-                                            <button
-                                                type="submit"
-                                                class="rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 transition"
-                                            >
-                                                Hapus
-                                            </button>
+                                            <input type="hidden" name="_open_day" value="{{ $dateStr }}">
+                                            <button type="submit" class="text-danger hover:underline">Hapus</button>
                                         </form>
                                     </div>
                                 </div>
+                            </div>
+                        @empty
+                            <p class="rounded-2xl bg-sunken px-4 py-3 text-xs text-ink-secondary">
+                                Belum ada sesi Omakase pada tanggal ini.
+                            </p>
+                        @endforelse
+
+                        {{-- Tambah sesi (bisa dibuka-tutup) --}}
+                        @if (! $isPastDay && count($availableSlots) > 0)
+                            <button
+                                type="button"
+                                x-on:click="addingSession = ! addingSession"
+                                x-bind:aria-expanded="addingSession.toString()"
+                                class="flex w-full items-center justify-between rounded-2xl border border-dashed border-line px-4 py-2.5 text-[13px] font-medium text-espresso hover:bg-sunken transition"
+                            >
+                                <span>+ Tambah sesi Omakase</span>
+                                <svg class="h-4 w-4 transition" x-bind:class="addingSession && 'rotate-180'" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </button>
+
+                            <form
+                                x-show="addingSession"
+                                x-transition.opacity
+                                method="POST"
+                                action="{{ route('admin.schedule.store') }}"
+                                class="rounded-2xl border border-line bg-page p-4 space-y-3"
+                                @if (! $isQuickStoreOld) style="display: none;" @endif
+                            >
+                                @csrf
+                                <input type="hidden" name="_form_type" value="quick_store_session_{{ $dateStr }}">
+                                <input type="hidden" name="_open_day" value="{{ $dateStr }}">
+                                <input type="hidden" name="date" value="{{ $dateStr }}">
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <x-input-label for="q_time_{{ $dateStr }}" value="Jam mulai" />
+                                        <select
+                                            id="q_time_{{ $dateStr }}"
+                                            name="start_time"
+                                            required
+                                            class="mt-1 block w-full rounded-xl border-line bg-surface text-xs text-ink focus:border-espresso focus:ring-espresso"
+                                        >
+                                            <option value="">Pilih slot</option>
+                                            @foreach ($availableSlots as $batch)
+                                                <option value="{{ $batch }}" @selected($isQuickStoreOld && old('start_time') === $batch)>
+                                                    {{ $batch }} WIB
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        @if ($isQuickStoreOld)
+                                            <x-input-error :messages="$errors->get('start_time')" class="mt-1" />
+                                        @endif
+                                    </div>
+
+                                    <div>
+                                        <x-input-label for="q_brewer_{{ $dateStr }}" value="Nama brewer" />
+                                        <x-text-input
+                                            id="q_brewer_{{ $dateStr }}"
+                                            name="brewer_name"
+                                            type="text"
+                                            maxlength="100"
+                                            placeholder="Nama brewer"
+                                            class="mt-1 block w-full rounded-xl border-line bg-surface text-xs"
+                                            :value="$isQuickStoreOld ? old('brewer_name') : ''"
+                                            required
+                                        />
+                                        @if ($isQuickStoreOld)
+                                            <x-input-error :messages="$errors->get('brewer_name')" class="mt-1" />
+                                        @endif
+                                    </div>
+
+                                    <div class="col-span-2">
+                                        <x-input-label for="q_topic_{{ $dateStr }}" value="Topik sesi" />
+                                        <x-text-input
+                                            id="q_topic_{{ $dateStr }}"
+                                            name="shared_topic"
+                                            type="text"
+                                            maxlength="100"
+                                            placeholder="Topik seduh"
+                                            class="mt-1 block w-full rounded-xl border-line bg-surface text-xs"
+                                            :value="$isQuickStoreOld ? old('shared_topic') : ''"
+                                            required
+                                        />
+                                        @if ($isQuickStoreOld)
+                                            <x-input-error :messages="$errors->get('shared_topic')" class="mt-1" />
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="flex justify-end">
+                                    <button type="submit" class="rounded-full bg-espresso px-4 py-1.5 text-xs font-medium text-ink-inverse hover:opacity-90 transition">
+                                        Simpan sesi
+                                    </button>
+                                </div>
+                            </form>
+                        @endif
+                    </section>
+
+                    {{-- Bagian Café harian --}}
+                    <form
+                        x-ref="cafeForm"
+                        method="POST"
+                        action="{{ route('admin.schedule.cafe-hours.save') }}"
+                        class="space-y-4 border-t border-line pt-5"
+                    >
+                        @csrf
+                        <input type="hidden" name="_form_type" value="day_override_{{ $dateStr }}">
+                        <input type="hidden" name="_open_day" value="{{ $dateStr }}">
+                        <input type="hidden" name="date" value="{{ $dateStr }}">
+                        <input type="hidden" name="preset" x-bind:value="preset ?? ''">
+                        <input type="hidden" name="is_closed" value="1" x-bind:disabled="! closed" @disabled(! $initialClosed)>
+
+                        <div class="flex items-center justify-between gap-3">
+                            <h3 class="text-[13px] font-medium text-ink">Café harian &middot; 5 kursi</h3>
+                            <p class="text-[13px] text-ink-secondary">
+                                Jam standar {{ $isStandardClosed ? 'libur' : $standardOpen . ' – ' . $standardClose }}
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Preset jam café">
+                            @foreach (array_keys($dayPresetTimes) as $presetName)
+                                <button
+                                    type="button"
+                                    x-on:click="choosePreset(@js($presetName))"
+                                    x-bind:aria-pressed="(preset === @js($presetName)).toString()"
+                                    x-bind:class="preset === @js($presetName)
+                                        ? 'border-espresso bg-espresso text-ink-inverse'
+                                        : 'border-line bg-surface text-ink hover:border-espresso'"
+                                    class="rounded-full border px-3 py-1.5 text-[13px] transition"
+                                >
+                                    {{ $presetName }}
+                                </button>
                             @endforeach
                         </div>
-                    @else
-                        <p class="rounded-2xl border border-dashed border-line bg-page px-4 py-3 text-xs text-ink-secondary">
-                            Belum ada sesi Omakase pada tanggal ini.
-                        </p>
-                    @endif
+                        @if ($isCafeFormOld)
+                            <x-input-error :messages="$errors->get('preset')" />
+                        @endif
 
-                    {{-- Form Cepat Tambah Sesi pada Tanggal Ini --}}
-                    @if ($dayDate->greaterThanOrEqualTo($today))
-                        <form
-                            method="POST"
-                            action="{{ route('admin.schedule.store') }}"
-                            class="rounded-2xl border border-line bg-page p-4 space-y-3"
-                        >
-                            @csrf
-                            <input type="hidden" name="_form_type" value="quick_store_session_{{ $dateStr }}">
-                            <input type="hidden" name="date" value="{{ $dateStr }}">
-
-                            <p class="text-xs font-semibold text-ink">
-                                + Tambah sesi Omakase di tanggal ini
-                            </p>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="grid grid-cols-2 gap-3" x-bind:class="closed && 'opacity-50'">
+                            @foreach (['open_time' => ['Jam buka', 'openTime'], 'close_time' => ['Jam tutup', 'closeTime']] as $field => [$fieldLabel, $model])
                                 <div>
-                                    <x-input-label for="q_time_{{ $dateStr }}" value="Jam mulai" />
+                                    <label for="d_{{ $field }}_{{ $dateStr }}" class="block text-[13px] text-ink-secondary">{{ $fieldLabel }}</label>
                                     <select
-                                        id="q_time_{{ $dateStr }}"
-                                        name="start_time"
-                                        required
-                                        class="mt-1 block w-full rounded-xl border-line bg-surface text-xs text-ink focus:border-espresso focus:ring-espresso"
+                                        id="d_{{ $field }}_{{ $dateStr }}"
+                                        name="{{ $field }}"
+                                        x-model="{{ $model }}"
+                                        x-on:change="dirty = true; preset = null"
+                                        x-bind:disabled="closed"
+                                        @disabled($initialClosed)
+                                        class="mt-1.5 block h-11 w-full rounded-xl border-line bg-surface text-sm text-ink focus:border-espresso focus:ring-espresso disabled:cursor-not-allowed"
                                     >
-                                        <option value="">-- Pilih slot --</option>
-                                        @foreach ($standardBatches as $batch)
-                                            <option
-                                                value="{{ $batch }}"
-                                                @selected(old('_form_type') === 'quick_store_session_' . $dateStr && old('start_time') === $batch)
-                                            >
-                                                {{ $batch }} WIB
-                                            </option>
+                                        @foreach ($dayTimeOptions as $timeOption)
+                                            <option value="{{ $timeOption }}" @selected($timeOption === ($field === 'open_time' ? $initialOpen : $initialClose))>{{ $timeOption }}</option>
                                         @endforeach
                                     </select>
-                                    @if (old('_form_type') === 'quick_store_session_' . $dateStr)
-                                        <x-input-error :messages="$errors->get('start_time')" class="mt-1" />
+                                    @if ($isCafeFormOld)
+                                        <x-input-error :messages="$errors->get($field)" class="mt-1" />
                                     @endif
                                 </div>
+                            @endforeach
+                        </div>
 
+                        <div class="rounded-xl bg-sunken px-4 py-3">
+                            <template x-if="! closed">
                                 <div>
-                                    <x-input-label for="q_brewer_{{ $dateStr }}" value="Nama brewer" />
-                                    <x-text-input
-                                        id="q_brewer_{{ $dateStr }}"
-                                        name="brewer_name"
-                                        type="text"
-                                        maxlength="100"
-                                        placeholder="Nama brewer"
-                                        class="mt-1 block w-full rounded-xl border-line bg-surface text-xs"
-                                        :value="old('_form_type') === 'quick_store_session_' . $dateStr ? old('brewer_name') : ''"
-                                        required
-                                    />
-                                    @if (old('_form_type') === 'quick_store_session_' . $dateStr)
-                                        <x-input-error :messages="$errors->get('brewer_name')" class="mt-1" />
-                                    @endif
+                                    <p class="text-xs text-ink-secondary">Pemesanan terakhir dihitung otomatis</p>
+                                    <p class="mt-1 text-[13px] font-medium text-ink">
+                                        1 jam <span x-text="lastBooking(1)"></span> &middot; 4 jam <span x-text="lastBooking(4)"></span>
+                                    </p>
                                 </div>
+                            </template>
+                            <template x-if="closed">
+                                <p class="text-xs text-ink-secondary">Café libur di tanggal ini, tidak menerima pemesanan baru. Reservasi yang sudah masuk tetap tersimpan.</p>
+                            </template>
+                        </div>
 
-                                <div>
-                                    <x-input-label for="q_topic_{{ $dateStr }}" value="Topik sesi" />
-                                    <x-text-input
-                                        id="q_topic_{{ $dateStr }}"
-                                        name="shared_topic"
-                                        type="text"
-                                        maxlength="100"
-                                        placeholder="Topik seduh"
-                                        class="mt-1 block w-full rounded-xl border-line bg-surface text-xs"
-                                        :value="old('_form_type') === 'quick_store_session_' . $dateStr ? old('shared_topic') : ''"
-                                        required
-                                    />
-                                    @if (old('_form_type') === 'quick_store_session_' . $dateStr)
-                                        <x-input-error :messages="$errors->get('shared_topic')" class="mt-1" />
-                                    @endif
+                        {{-- Terapkan ke hari lain --}}
+                        <div x-ref="applyBox" x-show="applying" x-transition.opacity class="rounded-xl border border-line bg-page p-4 space-y-2.5" @if (! ($isCafeFormOld && ! empty(old('apply_dates')))) style="display: none;" @endif>
+                            <p class="text-[13px] font-medium text-ink">Terapkan jam ini juga ke:</p>
+                            @if ($otherWeekDays->isEmpty())
+                                <p class="text-xs text-ink-secondary">Tidak ada hari lain di minggu ini yang bisa diubah.</p>
+                            @else
+                                <div class="grid grid-cols-2 gap-2">
+                                    @foreach ($otherWeekDays as $otherDay)
+                                        <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink hover:bg-sunken">
+                                            <input
+                                                type="checkbox"
+                                                name="apply_dates[]"
+                                                value="{{ $otherDay->toDateString() }}"
+                                                x-model="applyDates"
+                                                class="rounded border-line text-espresso focus:ring-espresso"
+                                            >
+                                            <span>{{ $otherDay->locale('id')->translatedFormat('D, d M') }}</span>
+                                        </label>
+                                    @endforeach
                                 </div>
-                            </div>
-
-                            <div class="flex justify-end">
-                                <button
-                                    type="submit"
-                                    class="rounded-full bg-espresso px-4 py-1.5 text-xs font-medium text-ink-inverse hover:opacity-90 transition"
-                                >
-                                    Simpan sesi
-                                </button>
-                            </div>
-                        </form>
-                    @endif
+                                <p class="text-[11px] text-ink-secondary">Klik Selesai untuk menyimpan.</p>
+                            @endif
+                            @if ($isCafeFormOld)
+                                <x-input-error :messages="$errors->get('apply_dates.*')" />
+                            @endif
+                        </div>
+                    </form>
                 </div>
 
-                {{-- Bagian B: Pengaturan Jam Operasional Daily Café untuk Tanggal Ini --}}
-                <form
-                    method="POST"
-                    action="{{ route('admin.schedule.cafe-hours.save') }}"
-                    class="pt-4 border-t border-line space-y-4"
-                >
-                    @csrf
-                    <input type="hidden" name="_form_type" value="day_override_{{ $dateStr }}">
-                    <input type="hidden" name="date" value="{{ $dateStr }}">
-
-                    <div>
-                        <h4 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-                            Jam operasional Daily café (override tanggal)
-                        </h4>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <x-input-label for="d_preset_{{ $dateStr }}" value="Preset" />
-                            <select
-                                id="d_preset_{{ $dateStr }}"
-                                name="preset"
-                                class="mt-1 block w-full rounded-xl border-line bg-page text-xs text-ink focus:border-espresso focus:ring-espresso"
-                            >
-                                <option value="">-- Preset --</option>
-                                @foreach (['Standar', 'Siang', 'Malam', 'Seharian', 'Tutup'] as $pItem)
-                                    <option
-                                        value="{{ $pItem }}"
-                                        @selected((old('_form_type') === 'day_override_' . $dateStr ? old('preset') : ($override?->preset ?? '')) === $pItem)
-                                    >
-                                        {{ $pItem }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            @if (old('_form_type') === 'day_override_' . $dateStr)
-                                <x-input-error :messages="$errors->get('preset')" class="mt-1" />
-                            @endif
-                        </div>
-
-                        <div>
-                            <x-input-label for="d_open_{{ $dateStr }}" value="Jam buka" />
-                            <x-text-input
-                                id="d_open_{{ $dateStr }}"
-                                name="open_time"
-                                type="time"
-                                class="mt-1 block w-full rounded-xl border-line bg-page text-xs"
-                                :value="old('_form_type') === 'day_override_' . $dateStr ? old('open_time') : ($override && $override->open_time ? substr((string) $override->open_time, 0, 5) : ($standardHour && $standardHour->open_time ? substr((string) $standardHour->open_time, 0, 5) : ($isWeekend ? '17:00' : '08:00')))"
-                            />
-                            @if (old('_form_type') === 'day_override_' . $dateStr)
-                                <x-input-error :messages="$errors->get('open_time')" class="mt-1" />
-                            @endif
-                        </div>
-
-                        <div>
-                            <x-input-label for="d_close_{{ $dateStr }}" value="Jam tutup" />
-                            <x-text-input
-                                id="d_close_{{ $dateStr }}"
-                                name="close_time"
-                                type="time"
-                                class="mt-1 block w-full rounded-xl border-line bg-page text-xs"
-                                :value="old('_form_type') === 'day_override_' . $dateStr ? old('close_time') : ($override && $override->close_time ? substr((string) $override->close_time, 0, 5) : ($standardHour && $standardHour->close_time ? substr((string) $standardHour->close_time, 0, 5) : ($isWeekend ? '20:00' : '19:00')))"
-                            />
-                            @if (old('_form_type') === 'day_override_' . $dateStr)
-                                <x-input-error :messages="$errors->get('close_time')" class="mt-1" />
-                            @endif
-                        </div>
-                    </div>
-
-                    <label for="d_closed_{{ $dateStr }}" class="inline-flex items-center gap-2 text-xs sm:text-sm text-ink cursor-pointer">
-                        <input
-                            id="d_closed_{{ $dateStr }}"
-                            name="is_closed"
-                            type="checkbox"
-                            value="1"
-                            @checked(old('_form_type') === 'day_override_' . $dateStr ? (bool) old('is_closed') : (bool) ($override?->is_closed ?? false))
-                            class="rounded border-line text-espresso focus:ring-espresso"
-                        >
-                        <span>Tutup Daily café seharian pada tanggal ini</span>
-                    </label>
-
-                    <div class="flex justify-end gap-2.5 pt-3 border-t border-line">
-                        <button
-                            type="button"
-                            x-on:click="$dispatch('close')"
-                            class="rounded-full border border-line bg-page px-4 py-2 text-xs font-medium text-ink hover:bg-sunken transition"
-                        >
-                            Tutup
-                        </button>
-                        <button
-                            type="submit"
-                            class="rounded-full bg-espresso px-5 py-2 text-xs font-medium text-ink-inverse hover:opacity-90 transition"
-                        >
-                            Simpan jam café
-                        </button>
-                    </div>
-                </form>
+                {{-- Footer (menempel) --}}
+                <div class="shrink-0 grid grid-cols-2 gap-3 border-t border-line/70 bg-surface px-5 py-4 sm:px-6">
+                    <button
+                        type="button"
+                        x-on:click="toggleApply()"
+                        x-bind:aria-expanded="applying.toString()"
+                        class="h-11 rounded-xl border border-espresso bg-surface px-3 text-[13px] font-medium text-ink hover:bg-sunken transition"
+                    >
+                        Terapkan ke hari lain
+                    </button>
+                    <button
+                        type="button"
+                        x-on:click="finish()"
+                        class="h-11 rounded-xl bg-espresso px-3 text-[13px] font-medium text-ink-inverse hover:opacity-90 transition"
+                    >
+                        Selesai
+                    </button>
+                </div>
             </div>
-        </x-modal>
+        </x-slide-over>
     @endforeach
 
     {{-- ===================================================================== --}}
@@ -673,11 +854,11 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
             $isEditingModal = old('_form_type') === 'update_session_' . $session->id;
         @endphp
 
-        <x-modal name="edit-session-{{ $session->id }}" :show="$isEditingModal" focusable>
+        <x-dialog name="edit-session-{{ $session->id }}" :show="$isEditingModal" max-width="2xl" focusable>
             <form
                 method="POST"
                 action="{{ route('admin.schedule.update', $session) }}"
-                class="p-6 text-left space-y-4 bg-surface"
+                class="min-h-0 overflow-y-auto p-6 text-left space-y-4 bg-surface"
             >
                 @csrf
                 @method('PUT')
@@ -866,17 +1047,17 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                 @csrf
                 @method('DELETE')
             </form>
-        </x-modal>
+        </x-dialog>
     @endforeach
 
     {{-- ===================================================================== --}}
     {{-- MODAL TAMBAH SESI OMAKASE BARU                                        --}}
     {{-- ===================================================================== --}}
-    <x-modal name="create-session-modal" :show="old('_form_type') === 'store_session'" focusable>
+    <x-dialog name="create-session-modal" :show="old('_form_type') === 'store_session'" max-width="2xl" focusable>
         <form
             method="POST"
             action="{{ route('admin.schedule.store') }}"
-            class="p-6 text-left space-y-4 bg-surface"
+            class="min-h-0 overflow-y-auto p-6 text-left space-y-4 bg-surface"
         >
             @csrf
             <input type="hidden" name="_form_type" value="store_session">
@@ -1040,13 +1221,13 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                 </button>
             </div>
         </form>
-    </x-modal>
+    </x-dialog>
 
     {{-- ===================================================================== --}}
     {{-- MODAL PENGATURAN JAM STANDAR MINGGUAN CAFÉ                            --}}
     {{-- ===================================================================== --}}
-    <x-modal name="standard-cafe-hours-modal" :show="old('_form_type') === 'standard_cafe_hour'" focusable>
-        <div class="p-6 text-left space-y-5 bg-surface">
+    <x-dialog name="standard-cafe-hours-modal" :show="old('_form_type') === 'standard_cafe_hour'" max-width="2xl" focusable>
+        <div class="min-h-0 overflow-y-auto p-6 text-left space-y-5 bg-surface">
             <div class="border-b border-line pb-3">
                 <h3 class="font-display text-lg font-semibold text-ink">
                     Ubah jam standar Daily café
@@ -1170,80 +1351,74 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                 </div>
             </div>
         </div>
-    </x-modal>
+    </x-dialog>
 
     {{-- ===================================================================== --}}
-    {{-- MODAL KONFIRMASI TUTUP HARI INI                                       --}}
+    {{-- DIALOG KONFIRMASI TUTUP HARI INI (gaya Figma "04b Konfirmasi tutup")  --}}
     {{-- ===================================================================== --}}
-    <x-modal name="close-today-modal" :show="false" focusable>
-        <form
-            method="POST"
-            action="{{ route('admin.schedule.cafe-hours.save') }}"
-            class="p-6 text-left space-y-4 bg-surface"
-        >
+    @php
+        $todaySessionCount = $todaySessions->where('is_closed', false)->count();
+        $todayCafeBookings = (int) ($todayCafeReservationCount ?? 0);
+    @endphp
+    <x-dialog name="close-today-modal" label="Tutup operasional hari ini" focusable>
+        <form method="POST" action="{{ route('admin.schedule.cafe-hours.save') }}" class="flex min-h-0 flex-col">
             @csrf
             <input type="hidden" name="date" value="{{ $todayStr }}">
             <input type="hidden" name="is_closed" value="1">
             <input type="hidden" name="preset" value="Tutup">
 
-            <div class="border-b border-line pb-3">
-                <h3 class="font-display text-lg font-semibold text-ink">
+            <div class="min-h-0 overflow-y-auto px-6 pt-6 sm:px-7 sm:pt-7 space-y-3">
+                <h2 class="font-display text-[26px] font-semibold leading-tight text-ink">
                     Tutup operasional hari ini?
-                </h3>
-                <p class="text-xs text-ink-secondary mt-0.5">
-                    {{ $today->locale('id')->translatedFormat('l, d F Y') }}
-                </p>
-            </div>
-
-            <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs sm:text-sm text-amber-900 space-y-1.5">
-                <p class="font-semibold">Konfirmasi sebelum menutup hari ini:</p>
-                <p>
-                    Tindakan ini akan menandai Daily café <strong>tutup seharian</strong> untuk hari ini.
-                    @if ($todayActiveGuests > 0)
-                        Saat ini tercatat ada <strong>{{ $todayActiveGuests }} reservasi aktif</strong> pada sesi Omakase hari ini — reservasi yang sudah masuk tetap tersimpan dan Anda diminta menghubungi tamu lebih dulu.
-                    @else
-                        Reservasi yang sudah masuk tetap tersimpan di sistem.
+                </h2>
+                <p class="text-sm leading-relaxed text-ink-secondary">
+                    {{ $today->locale('id')->translatedFormat('l, d M') }}. Daily café akan ditandai tutup seharian.
+                    @if ($todaySessionCount > 0)
+                        {{ $todaySessionCount }} sesi Omakase hari ini tetap buka, tutup lewat <span class="font-medium text-ink">Atur</span> bila perlu.
                     @endif
+                    Reservasi yang sudah masuk tetap tersimpan.
                 </p>
+                @if ($todayCafeBookings > 0)
+                    @include('admin.schedule._contact-warning', ['count' => $todayCafeBookings, 'size' => 'text-sm'])
+                @endif
             </div>
 
-            <div class="flex justify-end gap-2.5 pt-3 border-t border-line">
+            <div class="grid grid-cols-2 gap-3 px-6 pb-6 pt-6 sm:px-7 sm:pb-7">
                 <button
                     type="button"
                     x-on:click="$dispatch('close')"
-                    class="rounded-full border border-line bg-page px-4 py-2 text-xs sm:text-sm font-medium text-ink hover:bg-sunken transition"
+                    class="h-11 rounded-xl border border-espresso bg-surface px-4 text-[13px] font-medium text-ink hover:bg-sunken transition"
                 >
                     Batal
                 </button>
                 <button
                     type="submit"
-                    class="rounded-full bg-red-700 px-5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-red-800 transition"
+                    class="h-11 rounded-xl bg-espresso px-4 text-[13px] font-medium text-ink-inverse hover:opacity-90 transition"
                 >
                     Ya, tutup hari ini
                 </button>
             </div>
         </form>
-    </x-modal>
+    </x-dialog>
 
     {{-- ===================================================================== --}}
-    {{-- MODAL KONFIRMASI BUKA SEMUA MINGGU INI                                --}}
+    {{-- DIALOG BUKA SEMUA MINGGU INI (gaya sama dengan dialog tutup)          --}}
     {{-- ===================================================================== --}}
-    <x-modal name="open-week-modal" :show="false" focusable>
-        <div class="p-6 text-left space-y-4 bg-surface">
-            <div class="border-b border-line pb-3">
-                <h3 class="font-display text-lg font-semibold text-ink">
-                    Buka semua jadwal minggu ini?
-                </h3>
-                <p class="text-xs text-ink-secondary mt-0.5">
-                    Periode {{ $weekStart->locale('id')->translatedFormat('d M') }} &ndash; {{ $weekEnd->locale('id')->translatedFormat('d M Y') }}
-                </p>
-            </div>
-
-            <p class="text-xs sm:text-sm text-ink-secondary">
-                Pastikan seluruh hari dan sesi pada minggu ini kembali mengikuti jam standar operasional. Anda dapat memilih hari tertentu di bawah untuk langsung memulihkannya ke <strong>Jam standar</strong>:
+    @php
+        $weekOverrideCount = $weekDays->filter(fn ($wDay) => $overridesByDate->has($wDay->toDateString()))->count();
+    @endphp
+    <x-dialog name="open-week-modal" label="Buka semua jadwal minggu ini" focusable>
+        <div class="shrink-0 space-y-2 px-6 pt-6 sm:px-7 sm:pt-7">
+            <h2 class="font-display text-[26px] font-semibold leading-tight text-ink">
+                Buka semua jadwal minggu ini?
+            </h2>
+            <p class="text-sm leading-relaxed text-ink-secondary">
+                {{ $weekStart->locale('id')->translatedFormat('d M') }} &ndash; {{ $weekEnd->locale('id')->translatedFormat('d M Y') }}.
+                Hari yang diubah atau libur kembali ke jam standar Daily café. Pulihkan satu per satu, atau semuanya sekaligus.
             </p>
+        </div>
 
-            <div class="space-y-3">
+        <div class="min-h-0 flex-1 overflow-y-auto px-6 pb-2 pt-4 sm:px-7 space-y-2">
             @foreach ($weekDays as $wDay)
                 @php
                     $wDateStr = $wDay->toDateString();
@@ -1257,43 +1432,61 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                         ? substr((string) $wStandard->close_time, 0, 5)
                         : ($wIsWeekend ? '20:00' : '19:00');
                     $wOverride = $overridesByDate->get($wDateStr);
+                    $isAlreadyStandard = $wOverride
+                        && ! $wOverride->is_closed
+                        && substr((string) $wOverride->open_time, 0, 5) === $wOpen
+                        && substr((string) $wOverride->close_time, 0, 5) === $wClose;
+                    $wOverride = $isAlreadyStandard ? null : $wOverride;
+                    $wStatus = match (true) {
+                        $wOverride === null => 'Jam standar',
+                        (bool) $wOverride->is_closed => 'Libur',
+                        default => 'Diubah · ' . substr((string) $wOverride->open_time, 0, 5) . '–' . substr((string) $wOverride->close_time, 0, 5),
+                    };
                 @endphp
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-line bg-page px-5 py-3.5 text-sm">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="font-semibold text-base text-ink">
-                            {{ $fullDayNames[$wIso] }}, {{ $wDay->locale('id')->translatedFormat('d M') }}
-                        </span>
-                        <span class="text-sm text-ink-secondary">
-                            ({{ $wOverride && $wOverride->is_closed ? 'Saat ini Libur' : ($wOverride ? 'Diubah' : 'Jam standar') }})
-                        </span>
+                <div class="flex items-center justify-between gap-3 rounded-2xl bg-sunken px-4 py-3">
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-ink">{{ $fullDayNames[$wIso] }}, {{ $wDay->locale('id')->translatedFormat('d M') }}</p>
+                        <p @class(['text-xs', 'text-danger' => $wOverride?->is_closed, 'text-ink-secondary' => ! $wOverride?->is_closed])>{{ $wStatus }}</p>
                     </div>
 
-                    <form method="POST" action="{{ route('admin.schedule.cafe-hours.save') }}" class="shrink-0">
-                        @csrf
-                        <input type="hidden" name="date" value="{{ $wDateStr }}">
-                        <input type="hidden" name="open_time" value="{{ $wOpen }}">
-                        <input type="hidden" name="close_time" value="{{ $wClose }}">
-                        <input type="hidden" name="preset" value="Standar">
-                        <button
-                            type="submit"
-                            class="inline-flex items-center justify-center whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-xs sm:text-sm font-medium text-espresso hover:bg-sunken transition"
-                        >
-                            Pulihkan ({{ $wOpen }}&ndash;{{ $wClose }})
-                        </button>
-                    </form>
+                    @if ($wOverride)
+                        <form method="POST" action="{{ route('admin.schedule.cafe-hours.save') }}" class="shrink-0">
+                            @csrf
+                            <input type="hidden" name="date" value="{{ $wDateStr }}">
+                            <input type="hidden" name="open_time" value="{{ $wOpen }}">
+                            <input type="hidden" name="close_time" value="{{ $wClose }}">
+                            <input type="hidden" name="preset" value="Standar">
+                            <button
+                                type="submit"
+                                class="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-espresso bg-surface px-3.5 text-xs font-medium text-ink hover:bg-page transition"
+                            >
+                                Pulihkan {{ $wOpen }}&ndash;{{ $wClose }}
+                            </button>
+                        </form>
+                    @else
+                        <span class="shrink-0 text-xs text-ink-secondary">{{ $wOpen }}&ndash;{{ $wClose }}</span>
+                    @endif
                 </div>
             @endforeach
         </div>
 
-            <div class="flex justify-end pt-3 border-t border-line">
-                <button
-                    type="button"
-                    x-on:click="$dispatch('close')"
-                    class="rounded-full border border-line bg-page px-4 py-2 text-xs sm:text-sm font-medium text-ink hover:bg-sunken transition"
-                >
-                    Selesai
-                </button>
-            </div>
-        </div>
-    </x-modal>
+        <form method="POST" action="{{ route('admin.schedule.cafe-hours.reset-week') }}" class="shrink-0 grid grid-cols-2 gap-3 px-6 pb-6 pt-4 sm:px-7 sm:pb-7">
+            @csrf
+            <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
+            <button
+                type="button"
+                x-on:click="$dispatch('close')"
+                class="h-11 rounded-xl border border-espresso bg-surface px-4 text-[13px] font-medium text-ink hover:bg-sunken transition"
+            >
+                Selesai
+            </button>
+            <button
+                type="submit"
+                @disabled($weekOverrideCount === 0)
+                class="h-11 rounded-xl bg-espresso px-4 text-[13px] font-medium text-ink-inverse hover:opacity-90 transition disabled:cursor-not-allowed disabled:opacity-40"
+            >
+                Pulihkan semua
+            </button>
+        </form>
+    </x-dialog>
 </x-admin-layout>

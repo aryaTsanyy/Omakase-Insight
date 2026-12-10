@@ -7,6 +7,7 @@ use App\Http\Requests\OmakaseSessionRequest;
 use App\Models\CafeHour;
 use App\Models\CafeHourOverride;
 use App\Models\OmakaseSession;
+use App\Models\Reservation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -20,7 +21,10 @@ class OmakaseSessionController extends Controller
     {
         $sessions = OmakaseSession::query()
             ->withCount([
-                'reservations as active_reservations_count' => fn ($query) => $query->whereIn('status', ['hold', 'confirmed']),
+                'reservations as active_reservations_count' => fn ($query) => $query->active(),
+            ])
+            ->with([
+                'reservations' => fn ($query) => $query->active()->withCount('seats'),
             ])
             ->orderBy('date')
             ->orderBy('start_time')
@@ -35,10 +39,26 @@ class OmakaseSessionController extends Controller
             ->orderBy('open_time')
             ->get();
 
+        $weekStart = Carbon::parse($this->resolveWeekStart(null, $request), self::TIMEZONE);
+
+        $cafeReservationCounts = Reservation::query()
+            ->active()
+            ->where('service_type', Reservation::SERVICE_DAILY_CAFE)
+            ->whereDate('date', '>=', $weekStart->toDateString())
+            ->whereDate('date', '<=', $weekStart->copy()->addDays(6)->toDateString())
+            ->get(['date'])
+            ->countBy(fn (Reservation $reservation): string => $reservation->date->toDateString());
+
         return view('admin.schedule.index', [
             'sessions' => $sessions,
             'cafeHours' => $cafeHours,
             'cafeHourOverrides' => $cafeHourOverrides,
+            'cafeReservationCounts' => $cafeReservationCounts,
+            'todayCafeReservationCount' => Reservation::query()
+                ->active()
+                ->where('service_type', Reservation::SERVICE_DAILY_CAFE)
+                ->whereDate('date', Carbon::today(self::TIMEZONE)->toDateString())
+                ->count(),
         ]);
     }
 
@@ -64,13 +84,14 @@ class OmakaseSessionController extends Controller
 
         return redirect()
             ->route('admin.schedule.index', ['week' => $this->resolveWeekStart($session->date, $request)])
+            ->with('open_day', $request->input('_open_day'))
             ->with('success', 'Sesi Omakase berhasil ditambahkan.');
     }
 
     public function edit(OmakaseSession $schedule): View
     {
         $schedule->loadCount([
-            'reservations as active_reservations_count' => fn ($query) => $query->whereIn('status', ['hold', 'confirmed']),
+            'reservations as active_reservations_count' => fn ($query) => $query->active(),
         ]);
 
         return view('admin.schedule.edit', [
@@ -105,6 +126,7 @@ class OmakaseSessionController extends Controller
         if ($schedule->reservations()->exists()) {
             return redirect()
                 ->route('admin.schedule.index', ['week' => $weekStart])
+                ->with('open_day', $request->input('_open_day'))
                 ->with('error', 'Sesi tidak dapat dihapus karena sudah memiliki reservasi. Silakan tutup sesi sebagai gantinya.');
         }
 
@@ -112,7 +134,64 @@ class OmakaseSessionController extends Controller
 
         return redirect()
             ->route('admin.schedule.index', ['week' => $weekStart])
+            ->with('open_day', $request->input('_open_day'))
             ->with('success', 'Sesi Omakase berhasil dihapus.');
+    }
+
+    /**
+     * Buka atau tutup satu sesi dari panel "Atur" tanpa mengubah data lain. Reservasi yang sudah masuk tetap tersimpan.
+     */
+    public function toggle(Request $request, OmakaseSession $schedule): RedirectResponse
+    {
+        $redirect = redirect()
+            ->route('admin.schedule.index', ['week' => $this->resolveWeekStart($schedule->date, $request)])
+            ->with('open_day', $request->input('_open_day'));
+
+        if ($schedule->date->lt(Carbon::today(self::TIMEZONE))) {
+            return $redirect->with('error', 'Sesi yang sudah lewat tidak dapat dibuka atau ditutup.');
+        }
+
+        $isClosing = ! $schedule->is_closed;
+        $slot = substr((string) $schedule->start_time, 0, 5);
+
+        $schedule->update([
+            'is_closed' => $isClosing,
+            'closed_reason' => $isClosing ? $schedule->closed_reason : null,
+        ]);
+
+        return $redirect->with('success', $isClosing
+            ? "Sesi {$slot} ditutup. Reservasi yang sudah masuk tetap tersimpan."
+            : "Sesi {$slot} dibuka kembali.");
+    }
+
+    /**
+     * Tutup semua sesi Omakase yang masih buka pada satu tanggal. Reservasi yang sudah masuk tetap tersimpan.
+     */
+    public function closeDay(Request $request): RedirectResponse
+    {
+        $validated = $request->validate(
+            ['date' => ['required', 'date', 'after_or_equal:today']],
+            [
+                'date.required' => 'Tanggal wajib diisi.',
+                'date.date' => 'Format tanggal tidak valid.',
+                'date.after_or_equal' => 'Tanggal yang sudah lewat tidak dapat diubah.',
+            ],
+        );
+
+        $closedCount = OmakaseSession::query()
+            ->whereDate('date', $validated['date'])
+            ->where('is_closed', false)
+            ->update(['is_closed' => true]);
+
+        $redirect = redirect()
+            ->route('admin.schedule.index', ['week' => $this->resolveWeekStart($validated['date'], $request)])
+            ->with('open_day', $request->input('_open_day'));
+
+        if ($closedCount === 0) {
+            return $redirect->with('error', 'Tidak ada sesi Omakase yang masih buka pada tanggal ini.');
+        }
+
+        return $redirect->with('success', "{$closedCount} sesi Omakase ditutup. Reservasi yang sudah masuk tetap tersimpan.");
     }
 
     private function resolveWeekStart(mixed $date, Request $request): string
@@ -132,6 +211,6 @@ class OmakaseSessionController extends Controller
 
     private function normalizeTime(string $time): string
     {
-        return strlen($time) === 5 ? $time . ':00' : $time;
+        return strlen($time) === 5 ? $time.':00' : $time;
     }
 }
