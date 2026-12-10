@@ -12,6 +12,7 @@ use App\Models\Reservation;
 use App\Models\Seat;
 use App\Services\ReservationAccess;
 use App\Services\SeatStatus;
+use App\Services\VisitSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -26,31 +27,11 @@ use Illuminate\View\View;
 class ReservationController extends Controller
 {
     /**
-     * Step 01: pick a day and a batch from the upcoming, open Omakase sessions.
+     * Step 01: the shared Visit & Schedule page with the Omakase panel active (day and batch).
      */
-    public function create(Request $request): View
+    public function create(Request $request, VisitSchedule $schedule): View
     {
-        $sessions = OmakaseSession::query()
-            ->whereDate('date', '>=', today())
-            ->where('is_closed', false)
-            ->orderBy('date')
-            ->orderBy('start_time')
-            ->get()
-            ->reject(fn (OmakaseSession $session): bool => $this->startsAt($session)->isPast())
-            ->groupBy(fn (OmakaseSession $session): string => $session->date->toDateString());
-
-        $selectedDate = $sessions->has((string) $request->query('date'))
-            ? (string) $request->query('date')
-            : $sessions->keys()->first();
-
-        $month = Carbon::parse($request->query('month') ?: $selectedDate ?: today())->startOfMonth();
-
-        return view('site.reservations.create', [
-            'sessionDates' => $sessions->keys(),
-            'selectedDate' => $selectedDate,
-            'daySessions' => $selectedDate ? $sessions->get($selectedDate) : collect(),
-            'month' => $month,
-        ]);
+        return view('site.reservations.create', $schedule->page($request, VisitSchedule::OMAKASE));
     }
 
     /**
@@ -142,7 +123,7 @@ class ReservationController extends Controller
         }
 
         $data = $request->validated();
-        $guest = $this->resolveGuest($request, $data);
+        $guest = Guest::resolveForBooking($request->user(), $data);
 
         $reservation->update([
             'guest_id' => $guest->id,
@@ -267,36 +248,6 @@ class ReservationController extends Controller
                 ->route('site.reservations.seats', $reservation->omakase_session_id)
                 ->withErrors(['seats' => 'Waktu tahan kursi (10 menit) sudah habis. Silakan pilih kursi lagi.']),
         };
-    }
-
-    /**
-     * Find or create the guest record for the submitted form.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    private function resolveGuest(Request $request, array $data): Guest
-    {
-        $user = $request->user();
-        $isMember = $user !== null && ! $user->isAdmin();
-
-        if ($isMember && $user->guest !== null) {
-            return $user->guest;
-        }
-
-        $guest = Guest::firstOrNew(['phone' => Guest::normalizePhone($data['phone'])]);
-
-        // Fill only what is still empty, so someone who knows a number cannot rename another guest.
-        $guest->name ??= $data['name'];
-        $guest->email ??= $data['email'] ?? null;
-        $guest->background ??= $data['background'] ?? null;
-
-        if ($isMember && $guest->user_id === null) {
-            $guest->user_id = $user->id;
-        }
-
-        $guest->save();
-
-        return $guest;
     }
 
     /**

@@ -60,6 +60,36 @@ class Guest extends Model
     }
 
     /**
+     * Guest record for a wizard form: the member's own guest record, or the guest with the same WhatsApp number
+     * (one person, one row), or a new guest. Existing guests only get their empty fields filled, so someone who
+     * knows a number cannot rename another guest.
+     *
+     * @param  array{name: string, phone: string, email?: string|null, background?: string|null}  $data
+     */
+    public static function resolveForBooking(?User $user, array $data): self
+    {
+        $isMember = $user !== null && ! $user->isAdmin();
+
+        if ($isMember && $user->guest !== null) {
+            return $user->guest;
+        }
+
+        $guest = static::firstOrNew(['phone' => static::normalizePhone($data['phone'])]);
+
+        $guest->name ??= $data['name'];
+        $guest->email ??= $data['email'] ?? null;
+        $guest->background ??= $data['background'] ?? null;
+
+        if ($isMember && $guest->user_id === null) {
+            $guest->user_id = $user->id;
+        }
+
+        $guest->save();
+
+        return $guest;
+    }
+
+    /**
      * The member account, filled after "Jadikan member".
      *
      * @return BelongsTo<User, $this>

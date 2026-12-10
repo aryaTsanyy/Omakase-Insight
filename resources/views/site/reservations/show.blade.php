@@ -1,5 +1,6 @@
 {{--
-    Session Pass (Figma: "Shared / 05 Session Pass", node 51:893). Baris "Preference" diganti jenis sesi (PRD bagian 5).
+    Session Pass (Figma: "Shared / 05 Session Pass", node 51:893; Daily café: "Shared / 05 Session Pass (Daily café)", node 205:1503).
+    Baris "Preference" diganti jenis sesi (PRD bagian 5); Daily café memakai baris Durasi dan jam mulai–selesai.
     Barcode hanya tampilan untuk pengembangan nanti; check-in sekarang lewat klik admin.
 --}}
 @use('App\Models\Reservation')
@@ -26,11 +27,16 @@
         $width += $bar + 2;
     }
 
-    $rows = [
+    $rows = $isOmakase ? [
         'Date' => $reservation->date->locale('id')->translatedFormat('D, j M Y'),
         'Time' => substr($reservation->start_time, 0, 5).' WIB',
-        'Seat' => ($isOmakase ? 'Brewer Bar ' : 'Meja bersama ').$reservation->seatCodes(),
+        'Seat' => 'Brewer Bar '.$reservation->seatCodes(),
         'Session' => Reservation::SERVICE_LABELS[$reservation->service_type],
+    ] : [
+        'Date' => $reservation->date->locale('id')->translatedFormat('D, j M Y'),
+        'Time' => substr($reservation->start_time, 0, 5).' – '.substr($reservation->end_time, 0, 5).' WIB',
+        'Seat' => 'Sharing table '.$reservation->seatCodes(),
+        'Durasi' => $reservation->duration_hours.' jam',
     ];
 @endphp
 
@@ -65,6 +71,13 @@
                     @endforeach
                 </dl>
 
+                @unless ($isOmakase)
+                    <div class="flex flex-col gap-1 rounded-2xl bg-sunken p-4">
+                        <p class="text-overline font-bold uppercase text-ink-secondary">Catatan</p>
+                        <p class="font-serif text-[24px] italic leading-[1.3] text-ink">Tanpa DP. Menu dibayar di tempat.</p>
+                    </div>
+                @endunless
+
                 @if ($isOmakase && $reservation->omakaseSession?->shared_topic)
                     <div class="flex flex-col gap-1 rounded-2xl bg-sunken p-4">
                         <p class="text-overline font-bold uppercase text-ink-secondary">Sitting topic</p>
@@ -80,7 +93,7 @@
             </div>
 
             <div class="flex flex-col items-center justify-center gap-5 p-8 text-center md:w-[280px] md:shrink-0">
-                <p class="text-overline font-bold uppercase text-ink-secondary">Scan at the bar</p>
+                <p class="text-overline font-bold uppercase text-ink-secondary">{{ $isOmakase ? 'Scan at the bar' : 'Scan at the entrance' }}</p>
                 <div class="flex h-24 w-[216px] items-stretch gap-[2px] overflow-hidden" aria-hidden="true">
                     @foreach ($bars as $bar)
                         <span class="shrink-0 bg-ink" style="width: {{ $bar }}px"></span>
@@ -95,8 +108,13 @@
                         @unless ($isPaid)
                             <p class="text-caption text-ink-secondary">Sisa {{ $rupiah($reservation->remainingAmount()) }} dibayar di tempat</p>
                         @endunless
+                    @elseif ($isPaid)
+                        <p class="text-overline font-bold uppercase text-ink-secondary">Pembayaran</p>
+                        <p class="font-serif text-[32px] leading-[1.15] text-ink">Lunas</p>
                     @else
-                        <p class="text-caption text-ink-secondary">Pembayaran di kasir saat datang.</p>
+                        <p class="text-overline font-bold uppercase text-ink-secondary">Pembayaran</p>
+                        <p class="font-serif text-[32px] leading-[1.15] text-ink">Di tempat</p>
+                        <p class="text-caption text-ink-secondary">Tanpa DP, tidak ada biaya di muka</p>
                     @endif
                 </div>
             </div>

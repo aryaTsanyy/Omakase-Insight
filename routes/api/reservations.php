@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\SeatStatusController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('omakase-sessions/{omakaseSession}/seats', [SeatStatusController::class, 'omakase'])->name('api.seats.omakase');
+Route::get('cafe/seats', [SeatStatusController::class, 'cafe'])->name('api.seats.cafe');                     // ?date=&start=&hours=
 
 Route::get('reservations/{reservation:code}', [ReservationController::class, 'show'])
     ->where('reservation', 'OI-[0-9]{4}-[0-9]{2}')
