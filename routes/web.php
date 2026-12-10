@@ -41,6 +41,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
 Route::middleware(['auth', 'admin', 'pin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
+
+    // Ganti PIN (sudah lewat PIN): PIN lama + PIN baru 2 kali.
+    Route::get('pin/change', [AdminPinController::class, 'edit'])->name('pin.edit');
+    Route::put('pin', [AdminPinController::class, 'update'])->middleware('throttle:10,1')->name('pin.update');
 });
 
 require __DIR__.'/auth.php';
@@ -54,3 +58,4 @@ require __DIR__.'/site/reservations.php'; // Arya: wizard reservasi
 require __DIR__.'/admin/seats.php';       // Arya: status kursi Room Map 3D admin
 require __DIR__.'/admin/reservations.php'; // Arya: Reservasi + Check-in admin
 require __DIR__.'/admin/users.php';        // Arya: Manajemen User (Data Tamu, Kelola Membership)
+require __DIR__.'/admin/recap.php';        // Arya: Rekap omzet
