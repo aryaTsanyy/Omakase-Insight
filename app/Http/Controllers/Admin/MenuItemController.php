@@ -76,4 +76,79 @@ class MenuItemController extends Controller
 
         return redirect()->route('admin.menu.index')->with('success', 'Menu berhasil disimpan.');
     }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(MenuItem $menu): View
+    {
+        return view('admin.menu.form', ['menuItem' => $menu]);
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(MenuItemRequest $request, MenuItem $menu): RedirectResponse
+    {
+        $menu->update($request->validated());
+
+        return redirect()->route('admin.menu.index', ['tab' => $menu->category])
+            ->with('success', 'Menu berhasil diperbarui.');
+    }
+
+    /**
+     * Archive the specified menu item.
+     */
+    public function archive(MenuItem $menu): RedirectResponse
+    {
+        $menu->update([
+            'archived_at' => now(),
+        ]);
+
+        return redirect()->route('admin.menu.index', ['tab' => $menu->category])
+            ->with('success', 'Menu berhasil diarsipkan.');
+    }
+
+    /**
+     * Unarchive the specified menu item.
+     */
+    public function unarchive(MenuItem $menu): RedirectResponse
+    {
+        $menu->update([
+            'archived_at' => null,
+        ]);
+
+        return redirect()->route('admin.menu.index', ['tab' => $menu->category])
+            ->with('success', 'Menu berhasil dipulihkan.');
+    }
+
+    /**
+     * Toggle visibility of the specified menu item.
+     */
+    public function toggleVisibility(MenuItem $menu): RedirectResponse
+    {
+        if (!is_null($menu->archived_at)) {
+            return redirect()->route('admin.menu.index', ['tab' => 'archived'])
+                ->with('error', 'Menu yang diarsipkan tidak dapat diubah visibilitasnya.');
+        }
+
+        $menu->update([
+            'is_visible' => !$menu->is_visible,
+        ]);
+
+        return redirect()->route('admin.menu.index', ['tab' => $menu->category])
+            ->with('success', 'Visibilitas menu berhasil diperbarui.');
+    }
+
+    /**
+    * Remove the specified resource from storage.
+    */
+    public function destroy(MenuItem $menu): RedirectResponse
+    {
+        $tab = $menu->archived_at ? 'archived' : $menu->category;
+        $menu->delete();
+
+        return redirect()->route('admin.menu.index', ['tab' => $tab])
+            ->with('success', 'Menu berhasil dihapus.');
+    }
 }

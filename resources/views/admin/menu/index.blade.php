@@ -34,7 +34,72 @@
         @if ($items->isEmpty())
             <p class="mt-6 rounded-xl bg-sunken px-4 py-8 text-center text-sm text-ink-secondary">Belum ada menu di tab {{ $tabs[$tab] }}.</p>
         @else
-            <div class="mt-6 overflow-x-auto">
+            {{-- Mobile Card Layout (visible on small screens) --}}
+            <div class="mt-6 space-y-4 sm:hidden">
+                @foreach ($items as $item)
+                    <div class="rounded-2xl border border-line bg-page p-4 shadow-sm space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <span class="inline-block rounded-full bg-sunken px-2.5 py-0.5 text-xs font-medium text-ink-secondary mb-1">Urutan: {{ $item->sort_order }}</span>
+                                <h3 class="font-medium text-ink text-base">{{ $item->name }}</h3>
+                                @php
+                                    $details = collect([$item->brew_method, $item->bean_origin])->filter()->implode(' · ');
+                                @endphp
+                                @if ($details)
+                                    <p class="text-xs text-ink-secondary mt-0.5">{{ $details }}</p>
+                                @endif
+                            </div>
+                            <span @class([
+                                'rounded-full px-2.5 py-1 text-xs shrink-0',
+                                'bg-success/15 text-ink' => is_null($item->archived_at) && $item->is_visible,
+                                'bg-sunken text-ink-secondary' => is_null($item->archived_at) && ! $item->is_visible,
+                                'bg-warning/15 text-ink' => ! is_null($item->archived_at),
+                            ])>
+                                @if (! is_null($item->archived_at))
+                                    Diarsipkan
+                                @elseif ($item->is_visible)
+                                    Tampil
+                                @else
+                                    Disembunyikan
+                                @endif
+                            </span>
+                        </div>
+
+                        <div class="flex items-center justify-between text-sm pt-2 border-t border-line">
+                            <div>
+                                <span class="text-xs text-ink-secondary block">Harga</span>
+                                <span class="font-medium text-ink">{{ $item->price !== null ? 'Rp '.number_format($item->price, 0, ',', '.') : '—' }}</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <a href="{{ route('admin.menu.edit', $item) }}" class="rounded-full bg-sunken px-3.5 py-1.5 text-xs font-medium text-espresso hover:bg-line transition">Ubah</a>
+                                @if (is_null($item->archived_at))
+                                    <form action="{{ route('admin.menu.toggle-visibility', $item) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="rounded-full bg-sunken px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-line transition">{{ $item->is_visible ? 'Sembunyikan' : 'Tampilkan' }}</button>
+                                    </form>
+                                    <form action="{{ route('admin.menu.archive', $item) }}" method="POST" onsubmit="return confirm('Arsipkan menu ini?');">
+                                        @csrf
+                                        <button type="submit" class="rounded-full bg-warning/10 px-3.5 py-1.5 text-xs font-medium text-warning hover:bg-warning/20 transition">Arsipkan</button>
+                                    </form>
+                                @else
+                                    <form action="{{ route('admin.menu.unarchive', $item) }}" method="POST" onsubmit="return confirm('Pulihkan menu ini?');">
+                                        @csrf
+                                        <button type="submit" class="rounded-full bg-success/15 px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-success/25 transition">Pulihkan</button>
+                                    </form>
+                                @endif
+                                <form action="{{ route('admin.menu.destroy', $item) }}" method="POST" onsubmit="return confirm('Hapus menu ini secara permanen?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="rounded-full bg-danger/10 px-3.5 py-1.5 text-xs font-medium text-danger hover:bg-danger/20 transition">Hapus</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            {{-- Desktop Table Layout (hidden on small screens, visible on sm and above) --}}
+            <div class="mt-6 hidden sm:block overflow-x-auto">
                 <table class="w-full min-w-[640px] text-left text-sm">
                     <thead class="border-b border-line text-caption uppercase text-ink-secondary">
                         <tr>
@@ -42,6 +107,7 @@
                             <th class="py-3 pr-4 font-medium">Nama</th>
                             <th class="py-3 pr-4 font-medium">Harga</th>
                             <th class="py-3 pr-4 font-medium">Status</th>
+                            <th class="py-3 pr-4 font-medium">Aksi</th>
                             {{-- Jani: tambah kolom Aksi (Ubah, Arsipkan, Hapus dengan konfirmasi) --}}
                         </tr>
                     </thead>
@@ -54,13 +120,47 @@
                                     <p class="text-caption text-ink-secondary">{{ collect([$item->brew_method, $item->bean_origin])->filter()->implode(' · ') }}</p>
                                 </td>
                                 <td class="py-3 pr-4 text-ink">{{ $item->price !== null ? 'Rp '.number_format($item->price, 0, ',', '.') : '—' }}</td>
-                                <td class="py-3 pr-4">
-                                    <span @class([
-                                        'rounded-full px-3 py-1 text-caption',
-                                        'bg-success/15 text-ink' => $item->is_visible,
-                                        'bg-sunken text-ink-secondary' => ! $item->is_visible,
-                                    ])>{{ $item->is_visible ? 'Tampil' : 'Disembunyikan' }}</span>
-                                </td>
+                                 <td class="py-3 pr-4">
+                                     <span @class([
+                                         'rounded-full px-3 py-1 text-caption',
+                                         'bg-success/15 text-ink' => is_null($item->archived_at) && $item->is_visible,
+                                         'bg-sunken text-ink-secondary' => is_null($item->archived_at) && ! $item->is_visible,
+                                         'bg-warning/15 text-ink' => ! is_null($item->archived_at),
+                                     ])>
+                                         @if (! is_null($item->archived_at))
+                                             Diarsipkan
+                                         @elseif ($item->is_visible)
+                                             Tampil
+                                         @else
+                                             Disembunyikan
+                                         @endif
+                                     </span>
+                                 </td>
+                                 <td class="py-3 pr-4">
+                                     <div class="flex items-center gap-3 text-sm">
+                                         <a href="{{ route('admin.menu.edit', $item) }}" class="text-espresso hover:underline">Ubah</a>
+                                         @if (is_null($item->archived_at))
+                                             <form action="{{ route('admin.menu.toggle-visibility', $item) }}" method="POST">
+                                                 @csrf
+                                                 <button type="submit" class="text-ink hover:underline">{{ $item->is_visible ? 'Sembunyikan' : 'Tampilkan' }}</button>
+                                             </form>
+                                             <form action="{{ route('admin.menu.archive', $item) }}" method="POST" onsubmit="return confirm('Arsipkan menu ini?');">
+                                                 @csrf
+                                                 <button type="submit" class="text-warning hover:underline">Arsipkan</button>
+                                             </form>
+                                         @else
+                                             <form action="{{ route('admin.menu.unarchive', $item) }}" method="POST" onsubmit="return confirm('Pulihkan menu ini?');">
+                                                 @csrf
+                                                 <button type="submit" class="text-espresso font-medium hover:underline">Pulihkan</button>
+                                             </form>
+                                         @endif
+                                         <form action="{{ route('admin.menu.destroy', $item) }}" method="POST" onsubmit="return confirm('Hapus menu ini secara permanen?');">
+                                             @csrf
+                                             @method('DELETE')
+                                             <button type="submit" class="text-danger hover:underline">Hapus</button>
+                                         </form>
+                                     </div>
+                                 </td>
                             </tr>
                         @endforeach
                     </tbody>

@@ -119,7 +119,6 @@
             <main class="flex-1">
                 {{ $slot }}
             </main>
-
             {{-- Footer (Figma: Section/Footer). Halaman wizard tidak memakai footer. --}}
             @unless ($wizard)
             <footer id="visit" class="bg-roast px-6 pb-12 pt-16 lg:px-28 lg:pt-24">

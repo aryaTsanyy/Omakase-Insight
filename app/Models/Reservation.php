@@ -90,7 +90,6 @@ class Reservation extends Model
         'present' => 'Hadir',
         'absent' => 'Tidak hadir',
     ];
-
     /**
      * Generate the reservation code (OI-MMDD-NN) when a reservation is created.
      */

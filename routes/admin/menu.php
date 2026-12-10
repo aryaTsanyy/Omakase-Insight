@@ -15,5 +15,8 @@ Route::middleware(['auth', 'admin', 'pin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::resource('menu', MenuItemController::class)->only(['index', 'create', 'store']);
+        Route::resource('menu', MenuItemController::class)->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
+        Route::post('menu/{menu}/archive', [MenuItemController::class, 'archive'])->name('menu.archive');
+        Route::post('menu/{menu}/unarchive', [MenuItemController::class, 'unarchive'])->name('menu.unarchive');
+        Route::post('menu/{menu}/toggle-visibility', [MenuItemController::class, 'toggleVisibility'])->name('menu.toggle-visibility');
     });

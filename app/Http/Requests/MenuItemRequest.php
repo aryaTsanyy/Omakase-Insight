@@ -45,10 +45,29 @@ class MenuItemRequest extends FormRequest
             'bean_origin' => ['nullable', 'string', 'max:100'],
             'tasting_notes' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'is_visible' => ['boolean'],
+            'is_visible' => [
+                'boolean',
+                function ($attribute, $value, $fail) {
+                    if ($this->input('category') === MenuItem::CATEGORY_OMAKASE && $value) {
+                        $menuItem = $this->route('menu');
+                        $menuId = $menuItem instanceof MenuItem ? $menuItem->id : $menuItem;
+
+                        $query = MenuItem::where('category', MenuItem::CATEGORY_OMAKASE)
+                            ->where('is_visible', true)
+                            ->whereNull('archived_at');
+
+                        if ($menuId) {
+                            $query->where('id', '!=', $menuId);
+                        }
+
+                        if ($query->count() >= 4) {
+                            $fail('Maksimal 4 menu Musim Ini yang dapat ditampilkan secara bersamaan.');
+                        }
+                    }
+                },
+            ],
         ];
     }
-
     /**
      * Indonesian error messages shown under each field with @error.
      *

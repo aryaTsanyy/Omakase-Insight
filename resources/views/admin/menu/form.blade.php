@@ -3,16 +3,19 @@
     pakai view yang sama untuk edit dengan action admin.menu.update + @method('PUT').
 --}}
 @php
-    $field = 'mt-1 block w-full rounded-xl border-line bg-page text-sm text-ink focus:border-espresso focus:ring-espresso';
+    $field = 'mt-1 block w-full rounded-xl border-line bg-page px-3.5 py-2.5 text-sm text-ink focus:border-espresso focus:ring-espresso';
 @endphp
 
-<x-admin-layout group="data" page="Setlist Menu" title="Tambah menu">
+<x-admin-layout group="data" page="Setlist Menu" title="{{ $menuItem->exists ? 'Ubah menu' : 'Tambah menu' }}">
     <section class="mt-4 max-w-3xl rounded-[20px] border border-line bg-surface/95 p-4 shadow-glass sm:p-6">
-        <a href="{{ route('admin.menu.index', ['tab' => $menuItem->category]) }}" class="text-caption text-ink-secondary hover:text-ink">← Kembali ke Setlist Menu</a>
-        <h1 class="mt-2 font-display text-title font-medium text-ink">Tambah menu</h1>
+        <a href="{{ route('admin.menu.index', ['tab' => $menuItem->archived_at ? 'archived' : $menuItem->category]) }}" class="text-caption text-ink-secondary hover:text-ink">← Kembali ke Setlist Menu</a>
+        <h1 class="mt-2 font-display text-title font-medium text-ink">{{ $menuItem->exists ? 'Ubah menu' : 'Tambah menu' }}</h1>
 
-        <form method="POST" action="{{ route('admin.menu.store') }}" class="mt-6 grid gap-5 sm:grid-cols-2">
+        <form method="POST" action="{{ $menuItem->exists ? route('admin.menu.update', $menuItem) : route('admin.menu.store') }}" class="mt-6 grid gap-5 sm:grid-cols-2">
             @csrf
+            @if ($menuItem->exists)
+                @method('PUT')
+            @endif
 
             <div class="sm:col-span-2">
                 <label for="name" class="text-label font-medium text-ink">Nama menu</label>
@@ -76,7 +79,7 @@
 
             <div class="flex gap-3 sm:col-span-2">
                 <button type="submit" class="rounded-full bg-espresso px-6 py-2.5 text-sm text-ink-inverse transition hover:opacity-90">Simpan</button>
-                <a href="{{ route('admin.menu.index', ['tab' => $menuItem->category]) }}" class="rounded-full border border-line px-6 py-2.5 text-sm text-ink hover:bg-sunken">Batal</a>
+                <a href="{{ route('admin.menu.index', ['tab' => $menuItem->archived_at ? 'archived' : $menuItem->category]) }}" class="rounded-full border border-line px-6 py-2.5 text-sm text-ink hover:bg-sunken">Batal</a>
             </div>
         </form>
     </section>
