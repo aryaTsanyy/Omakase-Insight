@@ -60,6 +60,9 @@ class Reservation extends Model
     /** Minutes a seat hold lasts before it is released. */
     public const HOLD_MINUTES = 10;
 
+    /** A guest may cancel until this many minutes before the session starts (PRD: max 1 hour before). */
+    public const GUEST_CANCEL_DEADLINE_MINUTES = 60;
+
     /** Maximum seats in one reservation per service: Omakase uses the bar (B1–B3), Daily café the table (T1–T5). */
     public const MAX_SEATS = [
         self::SERVICE_OMAKASE => 3,
@@ -90,6 +93,7 @@ class Reservation extends Model
         'present' => 'Hadir',
         'absent' => 'Tidak hadir',
     ];
+
     /**
      * Generate the reservation code (OI-MMDD-NN) when a reservation is created.
      */
@@ -249,10 +253,53 @@ class Reservation extends Model
      */
     public function cancelByAdmin(): void
     {
+        $this->cancelAs('admin');
+    }
+
+    /**
+     * Last moment the guest may cancel: 1 hour before the session starts.
+     */
+    public function guestCancelDeadline(): Carbon
+    {
+        return $this->startsAt()->subMinutes(self::GUEST_CANCEL_DEADLINE_MINUTES);
+    }
+
+    /**
+     * Whether the guest may still cancel from Cek Reservasi: confirmed, not checked in, and before the deadline.
+     */
+    public function canBeCancelledByGuest(): bool
+    {
+        return $this->status === self::STATUS_CONFIRMED
+            && $this->attendance !== 'present'
+            && now()->lt($this->guestCancelDeadline());
+    }
+
+    /**
+     * Cancel the reservation from Cek Reservasi. Like the admin cancel, the seats are free again at once and a DP is
+     * refunded manually by the owner via WhatsApp.
+     */
+    public function cancelByGuest(): void
+    {
+        $this->cancelAs('guest');
+    }
+
+    /**
+     * Money received through successful payments (DP and settlement), used to say whether a refund is due.
+     */
+    public function receivedAmount(): int
+    {
+        return (int) $this->payments()->where('status', 'success')->sum('amount');
+    }
+
+    /**
+     * Mark the reservation cancelled by "guest" or "admin".
+     */
+    private function cancelAs(string $by): void
+    {
         $this->update([
             'status' => self::STATUS_CANCELLED,
             'cancelled_at' => now(),
-            'cancelled_by' => 'admin',
+            'cancelled_by' => $by,
         ]);
     }
 
