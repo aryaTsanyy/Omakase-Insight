@@ -19,6 +19,10 @@ const CSS = `
 }
 .rm-pill[data-status="inactive"] { background: #F5F1EB; border-color: #E4D9CE; color: #B89C86; box-shadow: none; }
 .rm-pill[data-detail] { background: #F7F5F0; color: #431D0D; }
+.rm-pill[data-detail][data-tone="danger"] { background: #431D0D; border-color: #431D0D; color: #F5F1EB; }
+.rm-labels > * { transition: opacity .15s ease-out; }
+.rm-labels--switching > * { opacity: 0 !important; }
+@media (prefers-reduced-motion: reduce) { .rm-labels > * { transition: none; } }
 .rm-root[data-mode="select"] .rm-pill[data-selectable] { pointer-events: auto; cursor: pointer; }
 .rm-dot { width: 7px; height: 7px; border-radius: 999px; background: #B89C86; flex: none; }
 .rm-dot[data-tone="success"] { background: #22C55E; }

@@ -100,6 +100,8 @@ export class RoomMap {
         this.pollTimer = null;
         this.toastTimer = null;
         this.announcer = this.card.querySelector('[data-room-map-announcer]');
+        // Dashboard admin: chip mode (reservasi, pembayaran, checkin, sesi) memilih label kursi dari `modes` di API.
+        this.view = this.card.dataset.view || null;
 
         injectStyles();
         root.classList.add('rm-root');
@@ -397,7 +399,32 @@ export class RoomMap {
         }
 
         // Pilihan berubah di Alpine (klik peta, tombol cadangan, atau chip "Kursi dipilih") → warnai ulang.
-        new MutationObserver(() => this.syncSelection()).observe(this.card, { attributes: true, attributeFilter: ['data-selected'] });
+        // Mode label berubah (chip mode dashboard admin, atribut data-view) → ganti label dengan memudar.
+        new MutationObserver((mutations) => {
+            if (mutations.some((mutation) => mutation.attributeName === 'data-view')) {
+                this.switchView(this.card.dataset.view || null);
+            }
+            if (mutations.some((mutation) => mutation.attributeName === 'data-selected')) {
+                this.syncSelection();
+            }
+        }).observe(this.card, { attributes: true, attributeFilter: ['data-selected', 'data-view'] });
+    }
+
+    /**
+     * Ganti mode label (dashboard admin) dengan memudarkan label sebentar, tanpa permintaan baru ke server.
+     */
+    switchView(view) {
+        if (view === this.view) {
+            return;
+        }
+        const labels = this.labelRenderer?.domElement;
+        clearTimeout(this.viewTimer);
+        labels?.classList.add('rm-labels--switching');
+        this.viewTimer = setTimeout(() => {
+            this.view = view;
+            this.refresh();
+            labels?.classList.remove('rm-labels--switching');
+        }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150);
     }
 
     // ---- Data --------------------------------------------------------------------------------------------------
@@ -406,7 +433,7 @@ export class RoomMap {
         const statuses = new Map();
         for (const seat of Array.isArray(seats) ? seats : []) {
             if (seat && typeof seat.code === 'string' && STATUS_LABELS[seat.status]) {
-                statuses.set(seat.code, { status: seat.status, label: seat.label ?? null, tone: seat.tone ?? null });
+                statuses.set(seat.code, { status: seat.status, label: seat.label ?? null, tone: seat.tone ?? null, modes: seat.modes ?? null });
             }
         }
 
@@ -564,8 +591,10 @@ export class RoomMap {
             seat.line.material.color.setHex(style.outline);
             seat.targetLift = status === 'selected' ? 0.05 : code === this.hovered ? 0.025 : 0;
 
-            const detail = this.statuses.get(code);
+            const seatStatus = this.statuses.get(code);
+            const detail = (this.view && seatStatus?.modes?.[this.view]) || seatStatus;
             seat.pill.dataset.status = status;
+            seat.pill.dataset.tone = detail?.label ? (detail.tone ?? '') : '';
             seat.pill.toggleAttribute('data-selectable', this.isSelectable(code));
             seat.pill.toggleAttribute('data-detail', Boolean(detail?.label));
             seat.pill.title = `${code} · ${STATUS_LABELS[status]}`;
