@@ -264,8 +264,8 @@ class AdminDashboard
                 'key' => 'default-pin',
                 'title' => 'Anda masih memakai PIN bawaan',
                 'text' => 'Ganti PIN 000000 supaya dashboard di tablet toko lebih aman.',
-                'action' => null,
-                'url' => null,
+                'action' => 'Ganti PIN',
+                'url' => route('admin.pin.edit'),
             ];
         }
 

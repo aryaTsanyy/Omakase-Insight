@@ -71,6 +71,10 @@
         </div>
     </x-slot:actions>
 
+    @if (session('success'))
+        <x-admin.flash :message="session('success')" class="mb-4" />
+    @endif
+
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_296px]">
         <div class="flex min-w-0 flex-col gap-4" x-data="{ mode: 'reservasi' }">
             {{-- Chip mode Room Map + status pills --}}
