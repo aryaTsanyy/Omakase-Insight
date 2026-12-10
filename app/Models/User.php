@@ -108,6 +108,20 @@ class User extends Authenticatable
     }
 
     /**
+     * Add visits_count (confirmed reservations) and present_visits_count through the member's guest record.
+     *
+     * @param  Builder<User>  $query
+     */
+    #[Scope]
+    protected function withVisitStats(Builder $query): void
+    {
+        $query->withCount([
+            'reservations as visits_count' => fn (Builder $reservations) => $reservations->where('reservations.status', Reservation::STATUS_CONFIRMED),
+            'reservations as present_visits_count' => fn (Builder $reservations) => $reservations->where('reservations.attendance', 'present'),
+        ]);
+    }
+
+    /**
      * Next sequential member number: one above the highest OI-M-#### in use.
      */
     public static function nextMemberNumber(): string
