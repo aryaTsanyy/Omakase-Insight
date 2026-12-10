@@ -6,8 +6,8 @@
         <p class="mt-6 max-w-xl text-lg font-light text-ink-secondary">A small coffee room for eight.</p>
     </section>
 
-    {{-- Setlist Menu (Jani): partial site/menu/_home.blade.php, data $omakaseCourses dan $everydayItems dari Site\HomeController --}}
-    <section id="omakase" class="scroll-mt-24 border-t border-line px-6 py-16">
+    {{-- Coffee & Menu (Jani): di-render di section #cafe agar sesuai navigasi "Café & menu", dengan menjaga anchor #omakase untuk kompatibilitas wizard/link lain. --}}
+    <section id="cafe" class="scroll-mt-24 border-t border-line px-6 py-16">
         @includeIf('site.menu._home')
     </section>
 
@@ -16,7 +16,8 @@
         @includeIf('site.schedule._home')
     </section>
 
-    <section id="cafe" class="scroll-mt-24 border-t border-line px-6 py-16"></section>
+    {{-- Anchor #omakase dipertahankan untuk kompatibilitas tautan reservasi/external agar tetap mendarat mulus ke area menu --}}
+    <section id="omakase" class="scroll-mt-24"></section>
 
     <section id="work-here" class="scroll-mt-24 border-t border-line px-6 py-16"></section>
 </x-site-layout>
