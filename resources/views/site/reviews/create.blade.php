@@ -1,6 +1,6 @@
 <x-site-layout>
     <section class="mx-auto max-w-xl px-4 py-8 sm:py-12">
-        <h1 class="text-2xl font-semibold text-stone-900">Tulis ulasan</h1>
+        <h1 class="text-2xl font-semibold text-ink">Tulis ulasan</h1>
         <p class="mt-1 text-stone-600">
             {{ $reservation->service_type === 'omakase' ? 'Omakase session' : 'Daily café' }},
             {{ \Carbon\Carbon::parse($reservation->date)->locale('id')->translatedFormat('d F Y') }}
@@ -44,7 +44,7 @@
                 Tampilkan nama depan saya di ulasan
             </label>
 
-            <button class="w-full rounded-md bg-stone-900 px-5 py-2.5 text-white hover:bg-stone-700 sm:w-auto">
+            <button class="w-full rounded-md bg-espresso px-5 py-2.5 text-white hover:bg-stone-700 sm:w-auto">
                 Kirim ulasan
             </button>
         </form>
