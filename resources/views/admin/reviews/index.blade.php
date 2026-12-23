@@ -12,7 +12,7 @@
     ];
 @endphp
 
-<x-admin-layout>
+<x-admin-layout group="data" page="Ulasan">
     <div class="mx-auto max-w-4xl px-4 py-8">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <h1 class="text-2xl font-semibold text-stone-900">Ulasan</h1>
