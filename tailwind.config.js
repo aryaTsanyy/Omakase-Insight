@@ -45,6 +45,7 @@ export default {
                 },
                 // color/status/*
                 success: '#22C55E',
+                warning: '#92400E',
                 danger: '#A63A2B',
                 // Footer (dark surface on the homepage)
                 roast: {

@@ -19,5 +19,10 @@
     {{-- Anchor #omakase dipertahankan untuk kompatibilitas tautan reservasi/external agar tetap mendarat mulus ke area menu --}}
     <section id="omakase" class="scroll-mt-24"></section>
 
+    {{-- Ulasan (Seyla): partial site/reviews/_home.blade.php --}}
+    <section id="reviews" class="scroll-mt-24 border-t border-line px-6 py-16">
+        @includeIf('site.reviews._home')
+    </section>
+
     <section id="work-here" class="scroll-mt-24 border-t border-line px-6 py-16"></section>
 </x-site-layout>
