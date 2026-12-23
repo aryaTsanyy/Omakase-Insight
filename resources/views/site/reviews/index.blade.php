@@ -18,10 +18,7 @@
                     <p class="mt-3 flex-1 whitespace-pre-line break-words text-stone-800">{{ $review->body }}</p>
                     <p class="mt-4 text-sm font-medium text-stone-900">{{ $review->display_name }}</p>
                     <p class="text-sm text-stone-500">
-                        {{ $review->service_label }}
-                        @if ($review->visit_date)
-                            , {{ $review->visit_date->translatedFormat('F Y') }}
-                        @endif
+                       {{ $review->service_label }}@if ($review->visit_date), {{ $review->visit_date->locale('id')->translatedFormat('F Y') }}@endif
                     </p>
 
                     @if ($review->reply)

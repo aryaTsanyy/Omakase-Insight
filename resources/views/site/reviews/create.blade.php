@@ -3,7 +3,7 @@
         <h1 class="text-2xl font-semibold text-stone-900">Tulis ulasan</h1>
         <p class="mt-1 text-stone-600">
             {{ $reservation->service_type === 'omakase' ? 'Omakase session' : 'Daily café' }},
-            {{ \Carbon\Carbon::parse($reservation->date)->translatedFormat('d F Y') }}
+            {{ \Carbon\Carbon::parse($reservation->date)->locale('id')->translatedFormat('d F Y') }}
         </p>
 
         <form method="POST" action="{{ route('site.reviews.store') }}" class="mt-8 space-y-6">

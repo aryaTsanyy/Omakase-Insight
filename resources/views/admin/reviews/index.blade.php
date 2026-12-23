@@ -55,10 +55,7 @@
                         <div>
                             <p class="font-medium text-stone-900">{{ $review->user?->name ?? 'Member dihapus' }}</p>
                             <p class="text-sm text-stone-500">
-                                {{ $review->service_label }}
-                                @if ($review->visit_date)
-                                    , {{ $review->visit_date->translatedFormat('d F Y') }}
-                                @endif
+                               {{ $review->service_label }}@if ($review->visit_date), {{ $review->visit_date->locale('id')->translatedFormat('d F Y') }}@endif
                             </p>
                         </div>
                         <div class="text-right">
