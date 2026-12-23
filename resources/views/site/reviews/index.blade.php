@@ -8,7 +8,12 @@
                 {{ number_format($average, 1, ',', '.') }} dari {{ $total }} ulasan
             </p>
         @endif
-
+        @if (auth()->check() && ! auth()->user()->isAdmin())
+    <a href="{{ route('site.reviews.mine') }}"
+       class="mt-4 inline-block rounded-md border border-line px-4 py-2 text-sm text-ink hover:bg-stone-50">
+        Ulasan saya
+    </a>
+@endif
         <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             @forelse ($reviews as $review)
                 <article class="flex flex-col rounded-lg border border-line bg-white p-5">
