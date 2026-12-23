@@ -71,12 +71,12 @@
                         </div>
                     </div>
 
-                    <p class="mt-3 whitespace-pre-line text-stone-800">{{ $review->body }}</p>
+                    <p class="mt-3 whitespace-pre-line break-words text-stone-800">{{ $review->body }}</p>
 
                     @if ($review->reply)
                         <div class="mt-4 rounded-md bg-stone-50 p-3 text-sm">
                             <p class="font-medium text-stone-700">Balasan Omakase Insight</p>
-                            <p class="mt-1 whitespace-pre-line text-stone-700">{{ $review->reply }}</p>
+                            <p class="mt-1 whitespace-pre-line break-words text-stone-700">{{ $review->reply }}</p>
                         </div>
                     @endif
 
@@ -86,7 +86,7 @@
                                 @csrf
                                 @method('PUT')
                                 <input type="hidden" name="action" value="approve">
-                                <button class="rounded-md bg-emerald-600 px-3 py-1.5 text-sm text-white hover:bg-emerald-700">
+                                <button class="rounded-md bg-emerald-600 px-4 py-2 sm:px-3 sm:py-1.5 text-sm text-white hover:bg-emerald-700">
                                     Setujui
                                 </button>
                             </form>
@@ -97,7 +97,7 @@
                                 @csrf
                                 @method('PUT')
                                 <input type="hidden" name="action" value="hide">
-                                <button class="rounded-md bg-stone-200 px-3 py-1.5 text-sm text-stone-800 hover:bg-stone-300">
+                                <button class="rounded-md bg-stone-200 px-4 py-2 sm:px-3 sm:py-1.5 text-sm text-stone-800 hover:bg-stone-300">
                                     Sembunyikan
                                 </button>
                             </form>
@@ -107,7 +107,7 @@
                               onsubmit="return confirm('Hapus ulasan ini? Tindakan ini tidak bisa dibatalkan.')">
                             @csrf
                             @method('DELETE')
-                            <button class="rounded-md bg-red-50 px-3 py-1.5 text-sm text-red-700 hover:bg-red-100">
+                            <button class="rounded-md bg-red-50 px-4 py-2 sm:px-3 sm:py-1.5 text-sm text-red-700 hover:bg-red-100">
                                 Hapus
                             </button>
                         </form>
@@ -131,7 +131,7 @@
                                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                                 @enderror
                             @endif
-                            <button class="mt-2 rounded-md bg-stone-900 px-3 py-1.5 text-sm text-white hover:bg-stone-700">
+                            <button class="mt-2 rounded-md bg-stone-900 px-4 py-2 sm:px-3 sm:py-1.5 text-sm text-white hover:bg-stone-700">
                                 Simpan balasan
                             </button>
                         </form>
