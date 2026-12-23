@@ -1,6 +1,6 @@
 <x-site-layout>
-    <section class="mx-auto max-w-5xl px-4 py-12">
-        <h1 class="text-3xl font-semibold text-stone-900">What guests say</h1>
+    <section class="mx-auto max-w-5xl px-4 py-8 sm:py-12">
+        <h1 class="text-2xl font-semibold sm:text-3xl text-stone-900">What guests say</h1>
 
         @if ($total > 0)
             <p class="mt-2 text-stone-600">
@@ -15,7 +15,7 @@
                     <p class="text-amber-500" aria-label="Rating {{ $review->rating }} dari 5">
                         {{ str_repeat('★', $review->rating) }}{{ str_repeat('☆', 5 - $review->rating) }}
                     </p>
-                    <p class="mt-3 flex-1 whitespace-pre-line text-stone-800">{{ $review->body }}</p>
+                    <p class="mt-3 flex-1 whitespace-pre-line break-words text-stone-800">{{ $review->body }}</p>
                     <p class="mt-4 text-sm font-medium text-stone-900">{{ $review->display_name }}</p>
                     <p class="text-sm text-stone-500">
                         {{ $review->service_label }}
@@ -32,7 +32,10 @@
                     @endif
                 </article>
             @empty
-                <p class="col-span-full text-stone-500">Belum ada ulasan yang ditampilkan.</p>
+                <div class="col-span-full rounded-lg border border-dashed border-stone-300 p-10 text-center">
+    <p class="font-medium text-stone-800">Belum ada ulasan yang ditampilkan.</p>
+    <p class="mt-1 text-sm text-stone-500">Jadilah tamu pertama yang bercerita tentang pengalamanmu.</p>
+</div>
             @endforelse
         </div>
 
