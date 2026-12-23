@@ -114,12 +114,21 @@ class MenuItemController extends Controller
      */
     public function unarchive(MenuItem $menu): RedirectResponse
     {
-        $menu->update([
+        $data = [
             'archived_at' => null,
-        ]);
+        ];
+
+        $message = 'Menu berhasil dipulihkan.';
+
+        if ($menu->category === MenuItem::CATEGORY_OMAKASE && MenuItem::omakaseIsFull()) {
+            $data['is_visible'] = false;
+            $message = 'Menu Musim ini berhasil dipulihkan dalam status disembunyikan karena batas maksimal 4 menu yang ditampilkan sudah tercapai.';
+        }
+
+        $menu->update($data);
 
         return redirect()->route('admin.menu.index', ['tab' => $menu->category])
-            ->with('success', 'Menu berhasil dipulihkan.');
+            ->with('success', $message);
     }
 
     /**
