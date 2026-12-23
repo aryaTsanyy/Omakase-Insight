@@ -132,6 +132,11 @@ class MenuItemController extends Controller
                 ->with('error', 'Menu yang diarsipkan tidak dapat diubah visibilitasnya.');
         }
 
+        if (!$menu->is_visible && $menu->category === MenuItem::CATEGORY_OMAKASE && MenuItem::omakaseIsFull()) {
+            return redirect()->route('admin.menu.index', ['tab' => $menu->category])
+                ->with('error', 'Menu Musim ini sudah mencapai batas maksimal 4 menu yang ditampilkan.');
+        }
+
         $menu->update([
             'is_visible' => !$menu->is_visible,
         ]);

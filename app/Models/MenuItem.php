@@ -74,4 +74,9 @@ class MenuItem extends Model
     {
         $query->where('category', $category);
     }
+
+    public static function omakaseIsFull(): bool
+    {
+        return static::query()->visible()->category(self::CATEGORY_OMAKASE)->count() >= 4;
+    }
 }
