@@ -15,13 +15,13 @@
 <x-admin-layout group="data" page="Ulasan">
     <div class="mx-auto max-w-4xl px-4 py-8">
         <div class="flex flex-wrap items-end justify-between gap-4">
-            <h1 class="text-2xl font-semibold text-stone-900">Ulasan</h1>
+            <h1 class="text-2xl font-semibold text-ink">Ulasan</h1>
             <div class="text-right">
-                <p class="text-3xl font-semibold text-stone-900">
+                <p class="text-3xl font-semibold text-ink">
                     {{ $average ? number_format($average, 1, ',', '.') : '-' }}
                     <span class="text-amber-500">★</span>
                 </p>
-                <p class="text-sm text-stone-500">Rata-rata ulasan yang tampil</p>
+                <p class="text-sm text-ink-secondary">Rata-rata ulasan yang tampil</p>
             </div>
         </div>
 
@@ -38,10 +38,10 @@
         @endif
 
         {{-- Tab --}}
-        <nav class="mt-6 flex flex-wrap gap-2 border-b border-stone-200 pb-3">
+        <nav class="mt-6 flex flex-wrap gap-2 border-b border-line pb-3">
             @foreach ($tabs as $key => $label)
                 <a href="{{ route('admin.reviews.index', ['tab' => $key]) }}"
-                   class="rounded-full px-4 py-1.5 text-sm {{ $tab === $key ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200' }}">
+                   class="rounded-full px-4 py-1.5 text-sm {{ $tab === $key ? 'bg-espresso text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200' }}">
                     {{ $label }} ({{ $counts[$key] }})
                 </a>
             @endforeach
@@ -50,11 +50,11 @@
         {{-- Daftar --}}
         <div class="mt-6 space-y-4">
             @forelse ($reviews as $review)
-                <article class="rounded-lg border border-stone-200 bg-white p-5">
+                <article class="rounded-lg border border-line bg-white p-5">
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <p class="font-medium text-stone-900">{{ $review->user?->name ?? 'Member dihapus' }}</p>
-                            <p class="text-sm text-stone-500">
+                            <p class="font-medium text-ink">{{ $review->user?->name ?? 'Member dihapus' }}</p>
+                            <p class="text-sm text-ink-secondary">
                                {{ $review->service_label }}@if ($review->visit_date), {{ $review->visit_date->locale('id')->translatedFormat('d F Y') }}@endif
                             </p>
                         </div>
@@ -128,7 +128,7 @@
                                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                                 @enderror
                             @endif
-                            <button class="mt-2 rounded-md bg-stone-900 px-3 py-1.5 text-sm text-white hover:bg-stone-700">
+                            <button class="mt-2 rounded-md bg-espresso px-3 py-1.5 text-sm text-white hover:bg-stone-700">
                                 Simpan balasan
                             </button>
                         </form>
@@ -137,7 +137,7 @@
             @empty
                 <div class="rounded-lg border border-dashed border-stone-300 p-10 text-center">
                     <p class="font-medium text-stone-800">Belum ada ulasan di tab ini.</p>
-                    <p class="mt-1 text-sm text-stone-500">Ulasan baru dari member akan muncul di sini dan menunggu persetujuanmu.</p>
+                    <p class="mt-1 text-sm text-ink-secondary">Ulasan baru dari member akan muncul di sini dan menunggu persetujuanmu.</p>
                 </div>
             @endforelse
         </div>
