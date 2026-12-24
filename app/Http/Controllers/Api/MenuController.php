@@ -33,4 +33,14 @@ class MenuController extends Controller
 
         return MenuItemResource::collection($query->get());
     }
+
+    /**
+     * Display the specified menu item.
+     */
+    public function show(MenuItem $menu): MenuItemResource
+    {
+        abort_if(! $menu->is_visible || $menu->archived_at !== null, 404);
+
+        return new MenuItemResource($menu);
+    }
 }

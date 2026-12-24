@@ -206,6 +206,9 @@ test('api menu dapat diakses dan mengembalikan daftar menu sesuai filter kategor
         'sort_order' => 1,
         'is_visible' => true,
         'archived_at' => null,
+        'brew_method' => null,
+        'bean_origin' => null,
+        'tasting_notes' => null,
     ]);
     \App\Models\MenuItem::factory()->create([
         'category' => 'everyday',
@@ -213,6 +216,9 @@ test('api menu dapat diakses dan mengembalikan daftar menu sesuai filter kategor
         'sort_order' => 1,
         'is_visible' => true,
         'archived_at' => null,
+        'brew_method' => null,
+        'bean_origin' => null,
+        'tasting_notes' => null,
     ]);
     \App\Models\MenuItem::factory()->create([
         'category' => 'omakase',
@@ -233,8 +239,18 @@ test('api menu dapat diakses dan mengembalikan daftar menu sesuai filter kategor
     $response = $this->getJson('/api/menu');
     $response->assertSuccessful()
         ->assertJsonCount(2, 'data')
-        ->assertJsonFragment(['name' => 'Omakase Menu A'])
-        ->assertJsonFragment(['name' => 'Everyday Menu A'])
+        ->assertJsonFragment([
+            'name' => 'Omakase Menu A',
+            'brew_method' => null,
+            'bean_origin' => null,
+            'tasting_notes' => null,
+        ])
+        ->assertJsonFragment([
+            'name' => 'Everyday Menu A',
+            'brew_method' => null,
+            'bean_origin' => null,
+            'tasting_notes' => null,
+        ])
         ->assertJsonMissing(['name' => 'Hidden Omakase'])
         ->assertJsonMissing(['name' => 'Archived Omakase']);
 
@@ -570,4 +586,51 @@ test('halaman daftar menu admin menampilkan pesan error dari session', function 
         ->get(route('admin.menu.index'))
         ->assertSuccessful()
         ->assertSee('Pesan error tes');
+});
+
+test('api detail menu dapat diakses jika menu visible dan belum diarsipkan', function () {
+    $menu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Detail Menu Test',
+        'is_visible' => true,
+        'archived_at' => null,
+    ]);
+
+    $this->getJson('/api/menu/' . $menu->id)
+        ->assertSuccessful()
+        ->assertJsonFragment([
+            'id' => $menu->id,
+            'name' => 'Detail Menu Test',
+            'category' => 'omakase',
+            'is_visible' => true,
+        ]);
+});
+
+test('api detail menu menghasilkan 404 jika menu tersembunyi', function () {
+    $menu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Hidden Menu Test',
+        'is_visible' => false,
+        'archived_at' => null,
+    ]);
+
+    $this->getJson('/api/menu/' . $menu->id)
+        ->assertNotFound();
+});
+
+test('api detail menu menghasilkan 404 jika menu diarsipkan', function () {
+    $menu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Archived Menu Test',
+        'is_visible' => true,
+        'archived_at' => now(),
+    ]);
+
+    $this->getJson('/api/menu/' . $menu->id)
+        ->assertNotFound();
+});
+
+test('api detail menu menghasilkan 404 jika menu tidak ditemukan', function () {
+    $this->getJson('/api/menu/999999')
+        ->assertNotFound();
 });
