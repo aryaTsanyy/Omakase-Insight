@@ -37,7 +37,7 @@ class MenuItemRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100', Rule::unique('menu_items', 'name')->ignore($this->route('menu'))],
             'category' => ['required', Rule::in(array_keys(MenuItem::CATEGORIES))],
             'sort_order' => ['required', 'integer', 'min:1'],
             'price' => ['nullable', 'required_if:category,'.MenuItem::CATEGORY_EVERYDAY, 'integer', 'min:0'],

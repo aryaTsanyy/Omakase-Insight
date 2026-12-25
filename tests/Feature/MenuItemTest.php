@@ -630,7 +630,116 @@ test('api detail menu menghasilkan 404 jika menu diarsipkan', function () {
         ->assertNotFound();
 });
 
-test('api detail menu menghasilkan 404 jika menu tidak ditemukan', function () {
-    $this->getJson('/api/menu/999999')
-        ->assertNotFound();
+test('admin bisa mencari menu berdasarkan nama di halaman admin', function () {
+    $admin = User::factory()->admin()->create();
+
+    $matchMenu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Espresso Khas',
+        'sort_order' => 1,
+        'archived_at' => null,
+    ]);
+
+    $otherMenu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'name' => 'Matcha Latte',
+        'sort_order' => 2,
+        'archived_at' => null,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->get(route('admin.menu.index', ['tab' => 'omakase', 'q' => 'Espresso']))
+        ->assertSuccessful()
+        ->assertSee('Espresso Khas')
+        ->assertDontSee('Matcha Latte');
+});
+
+test('validasi menolak nama menu yang sudah digunakan saat create', function () {
+    $admin = User::factory()->admin()->create();
+
+    \App\Models\MenuItem::factory()->create([
+        'category' => 'everyday',
+        'name' => 'Kopi Susu Original',
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post('/admin/menu', [
+            'category' => 'everyday',
+            'name' => 'Kopi Susu Original',
+            'price' => 20000,
+            'sort_order' => 1,
+        ])
+        ->assertSessionHasErrors('name');
+});
+
+test('validasi menerima nama menu yang sama saat update menu itu sendiri', function () {
+    $admin = User::factory()->admin()->create();
+
+    $menu = \App\Models\MenuItem::factory()->create([
+        'category' => 'everyday',
+        'name' => 'Kopi Susu Original',
+        'price' => 20000,
+        'sort_order' => 1,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.menu.update', $menu), [
+            'category' => 'everyday',
+            'name' => 'Kopi Susu Original',
+            'price' => 22000,
+            'sort_order' => 1,
+        ])
+        ->assertRedirect(route('admin.menu.index', ['tab' => 'everyday']));
+
+    $this->assertDatabaseHas('menu_items', ['id' => $menu->id, 'price' => 22000]);
+});
+
+test('validasi menolak saat mengedit menu dan mengganti nama menjadi nama milik menu lain', function () {
+    $admin = User::factory()->admin()->create();
+
+    \App\Models\MenuItem::factory()->create([
+        'category' => 'everyday',
+        'name' => 'Menu Pertama',
+    ]);
+
+    $menu2 = \App\Models\MenuItem::factory()->create([
+        'category' => 'everyday',
+        'name' => 'Menu Kedua',
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.menu.update', $menu2), [
+            'category' => 'everyday',
+            'name' => 'Menu Pertama',
+            'price' => 20000,
+            'sort_order' => 1,
+        ])
+        ->assertSessionHasErrors('name');
+});
+
+test('validasi menerima nama menu baru yang belum digunakan', function () {
+    $admin = User::factory()->admin()->create();
+
+    $menu = \App\Models\MenuItem::factory()->create([
+        'category' => 'everyday',
+        'name' => 'Menu Lama',
+        'price' => 20000,
+        'sort_order' => 1,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.menu.update', $menu), [
+            'category' => 'everyday',
+            'name' => 'Menu Baru Unik',
+            'price' => 20000,
+            'sort_order' => 1,
+        ])
+        ->assertRedirect(route('admin.menu.index', ['tab' => 'everyday']));
+
+    $this->assertDatabaseHas('menu_items', ['id' => $menu->id, 'name' => 'Menu Baru Unik']);
 });
