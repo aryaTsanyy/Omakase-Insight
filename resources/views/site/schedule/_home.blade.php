@@ -6,9 +6,6 @@
 
     // Ambil jadwal sesi Omakase mulai hari ini ke depan (dikelompokkan per tanggal, maksimal 4 tanggal terdekat)
     $upcomingSessionsByDate = \App\Models\OmakaseSession::query()
-        ->withCount([
-            'reservations as active_reservations_count' => fn ($q) => $q->whereIn('status', ['hold', 'confirmed']),
-        ])
         ->whereDate('date', '>=', $todayStr)
         ->orderBy('date')
         ->orderBy('start_time')
@@ -123,9 +120,7 @@
                             @foreach ($daySessions as $session)
                                 @php
                                     $slotTime = substr((string) $session->start_time, 0, 5);
-                                    $capacity = (int) ($session->capacity ?? 3);
-                                    $booked = (int) ($session->active_reservations_count ?? 0);
-                                    $remaining = max(0, $capacity - $booked);
+                                    $remaining = $session->seatsLeft();
                                     $isClosed = (bool) $session->is_closed;
                                     $isFull = ! $isClosed && $remaining === 0;
                                 @endphp
