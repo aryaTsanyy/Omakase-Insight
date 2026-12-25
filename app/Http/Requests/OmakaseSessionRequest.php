@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
 
 class OmakaseSessionRequest extends FormRequest
 {
@@ -29,17 +30,43 @@ class OmakaseSessionRequest extends FormRequest
                 'required',
                 'date',
                 'after_or_equal:today',
+                function (string $attribute, mixed $value, \Closure $fail) use ($routeSession): void {
+                    if (! is_object($routeSession) || ! is_string($value) || $value === '') {
+                        return;
+                    }
+
+                    if (! $routeSession->reservations()->active()->exists()) {
+                        return;
+                    }
+
+                    $currentDate = Carbon::parse($routeSession->date)->toDateString();
+                    $newDate = Carbon::parse($value)->toDateString();
+
+                    if ($newDate !== $currentDate) {
+                        $fail('Tanggal sesi tidak dapat diubah karena sesi ini sudah memiliki reservasi aktif.');
+                    }
+                },
             ],
             'start_time' => [
                 'required',
                 'in:10:00,12:30,15:00',
-                function (string $attribute, mixed $value, \Closure $fail) use ($ignoreId): void {
+                function (string $attribute, mixed $value, \Closure $fail) use ($ignoreId, $routeSession): void {
                     $date = $this->input('date');
                     if (! is_string($date) || $date === '' || ! is_string($value)) {
                         return;
                     }
 
                     $normalizedTime = substr($value, 0, 5);
+
+                    if (is_object($routeSession) && $routeSession->reservations()->active()->exists()) {
+                        $currentTime = substr((string) $routeSession->start_time, 0, 5);
+
+                        if ($normalizedTime !== $currentTime) {
+                            $fail('Jam mulai sesi tidak dapat diubah karena sesi ini sudah memiliki reservasi aktif.');
+
+                            return;
+                        }
+                    }
 
                     $exists = DB::table('omakase_sessions')
                         ->whereDate('date', $date)
