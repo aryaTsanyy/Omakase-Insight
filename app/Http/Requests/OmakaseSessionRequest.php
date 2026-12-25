@@ -55,12 +55,47 @@ class OmakaseSessionRequest extends FormRequest
                     }
                 },
             ],
-            'brewer_name' => ['required', 'string', 'max:100'],
-            'shared_topic' => ['required', 'string', 'max:100'],
-            'duration_minutes' => ['nullable', 'integer', 'min:1'],
-            'capacity' => ['nullable', 'integer', 'min:1', 'max:3'],
-            'is_closed' => ['nullable', 'boolean'],
-            'closed_reason' => ['nullable', 'string', 'max:255'],
+            'brewer_name' => [
+                'required', 
+                'string', 
+                'max:100'
+            ],
+            'shared_topic' => [
+                'required', 
+                'string', 
+                'max:100'
+            ],
+            'duration_minutes' => [
+                'nullable', 
+                'integer', 
+                'min:1'
+            ],
+            'capacity' => [
+                'nullable', 
+                'integer', 
+                'min:1', 
+                'max:3',
+                function (string $attribute, mixed $value, \Closure $fail) use ($routeSession): void {
+                    if (! is_object($routeSession) || $value === null) {
+                        return;
+                    }
+
+                    $bookedSeats = $routeSession->capacity - $routeSession->seatsLeft();
+
+                    if ((int) $value < $bookedSeats) {
+                        $fail("Kapasitas tidak boleh kurang dari jumlah kursi yang sudah terpesan ({$bookedSeats} kursi).");
+                    }
+                },
+            ],
+            'is_closed' => [
+                'nullable', 
+                'boolean'
+            ],
+            'closed_reason' => [
+                'nullable', 
+                'string', 
+                'max:255'
+            ],
         ];
     }
 
