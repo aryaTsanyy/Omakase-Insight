@@ -58,7 +58,7 @@ class OmakaseSessionRequest extends FormRequest
             'brewer_name' => ['required', 'string', 'max:100'],
             'shared_topic' => ['required', 'string', 'max:100'],
             'duration_minutes' => ['nullable', 'integer', 'min:1'],
-            'capacity' => ['nullable', 'integer', 'min:1'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:3'],
             'is_closed' => ['nullable', 'boolean'],
             'closed_reason' => ['nullable', 'string', 'max:255'],
         ];
@@ -83,6 +83,7 @@ class OmakaseSessionRequest extends FormRequest
             'duration_minutes.min' => 'Durasi minimal 1 menit.',
             'capacity.integer' => 'Kapasitas kursi harus berupa angka bulat.',
             'capacity.min' => 'Kapasitas kursi minimal 1.',
+            'capacity.max' => 'Kapasitas kursi maksimal 3 kursi (B1–B3).',
             'closed_reason.max' => 'Alasan penutupan maksimal 255 karakter.',
         ];
     }

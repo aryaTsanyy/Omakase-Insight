@@ -103,6 +103,7 @@
                         name="capacity"
                         type="number"
                         min="1"
+                        max="3"
                         class="mt-1 block w-full rounded-xl border-line bg-surface"
                         :value="old('capacity', 3)"
                     />
