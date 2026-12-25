@@ -299,7 +299,7 @@ test('jam café bisa diterapkan ke hari lain sekaligus', function (): void {
 
     $response->assertRedirect(route('admin.schedule.index', ['week' => '2026-11-23']))
         ->assertSessionHas('success');
-    expect(CafeHourOverride::query()->orderBy('date')->get()->map(fn (CafeHourOverride $override) => [
+    expect(CafeHourOverride::query()->orderBy('date')->get()->map(fn ($override) => [
         $override->date->toDateString(),
         substr((string) $override->open_time, 0, 5),
         substr((string) $override->close_time, 0, 5),
@@ -340,6 +340,49 @@ test('pulihkan semua menghapus perubahan jam café hanya di minggu yang dipilih'
 
     $response->assertRedirect(route('admin.schedule.index', ['week' => '2026-11-23']))
         ->assertSessionHas('success');
-    $thisWeekOverrides->each(fn (CafeHourOverride $override) => $this->assertModelMissing($override));
+    $thisWeekOverrides->each(fn ($override) => $this->assertModelMissing($override));
     $this->assertModelExists($nextWeekOverride);
+});
+
+test('sisa kursi di API berkurang sesuai jumlah kursi pada reservasi aktif', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+
+    $session = OmakaseSession::factory()->create([
+        'date' => '2026-11-28',
+        'start_time' => '10:00:00',
+        'capacity' => 3,
+        'is_closed' => false,
+    ]);
+
+    Reservation::factory()
+        ->omakase($session)
+        ->create()
+        ->seats()
+        ->attach(Seat::factory()->bar()->count(2)->create());
+
+    $this->getJson('/api/schedule?from=2026-11-28&to=2026-11-28')
+        ->assertOk()
+        ->assertJsonPath('data.0.seats_available', 1);
+});
+
+test('hold yang sudah kedaluwarsa tidak mengurangi sisa kursi di API', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+
+    $session = OmakaseSession::factory()->create([
+        'date' => '2026-11-28',
+        'start_time' => '12:30:00',
+        'capacity' => 3,
+        'is_closed' => false,
+    ]);
+
+    Reservation::factory()
+        ->omakase($session)
+        ->expiredHold()
+        ->create()
+        ->seats()
+        ->attach(Seat::factory()->bar()->count(2)->create());
+
+    $this->getJson('/api/schedule?from=2026-11-28&to=2026-11-28')
+        ->assertOk()
+        ->assertJsonPath('data.0.seats_available', 3);
 });
