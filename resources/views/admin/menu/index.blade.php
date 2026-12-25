@@ -21,19 +21,30 @@
         @endif
 
         {{-- Tab: Musim ini / Everyday Menu / Arsip --}}
-        <nav class="mt-6 flex flex-wrap gap-2" aria-label="Kategori menu">
-            @foreach ($tabs as $key => $label)
-                <a
-                    href="{{ route('admin.menu.index', ['tab' => $key]) }}"
-                    @class([
-                        'rounded-full px-4 py-2 text-sm transition',
-                        'bg-espresso text-ink-inverse' => $tab === $key,
-                        'bg-sunken text-ink hover:bg-line' => $tab !== $key,
-                    ])
-                    @if ($tab === $key) aria-current="page" @endif
-                >{{ $label }}</a>
-            @endforeach
-        </nav>
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
+            <nav class="flex flex-wrap gap-2" aria-label="Kategori menu">
+                @foreach ($tabs as $key => $label)
+                    <a
+                        href="{{ route('admin.menu.index', array_merge(['tab' => $key], request()->has('q') ? ['q' => request('q')] : [])) }}"
+                        @class([
+                            'rounded-full px-4 py-2 text-sm transition',
+                            'bg-espresso text-ink-inverse' => $tab === $key,
+                            'bg-sunken text-ink hover:bg-line' => $tab !== $key,
+                        ])
+                        @if ($tab === $key) aria-current="page" @endif
+                    >{{ $label }}</a>
+                @endforeach
+            </nav>
+
+            <form method="GET" action="{{ route('admin.menu.index') }}" class="flex items-center gap-2">
+                <input type="hidden" name="tab" value="{{ $tab }}">
+                <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari nama menu..." class="rounded-xl border border-line bg-page px-3.5 py-2 text-sm text-ink placeholder:text-ink-secondary focus:border-espresso focus:outline-none">
+                <button type="submit" class="rounded-xl bg-espresso px-4 py-2 text-sm text-ink-inverse transition hover:opacity-90">Cari</button>
+                @if(request('q'))
+                    <a href="{{ route('admin.menu.index', ['tab' => $tab]) }}" class="rounded-xl border border-line bg-surface px-3.5 py-2 text-sm text-ink hover:bg-sunken transition">Reset</a>
+                @endif
+            </form>
+        </div>
 
         @if ($items->isEmpty())
             <p class="mt-6 rounded-xl bg-sunken px-4 py-8 text-center text-sm text-ink-secondary">Belum ada menu di tab {{ $tabs[$tab] }}.</p>

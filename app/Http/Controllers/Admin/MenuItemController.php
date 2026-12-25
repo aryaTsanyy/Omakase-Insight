@@ -38,6 +38,7 @@ class MenuItemController extends Controller
                 fn ($query) => $query->archived(),
                 fn ($query) => $query->whereNull('archived_at')->category($tab),
             )
+            ->when($request->query('q'), fn ($q, $search) => $q->where('name', 'like', "%{$search}%"))
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
