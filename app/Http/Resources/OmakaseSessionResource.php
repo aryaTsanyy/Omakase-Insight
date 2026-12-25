@@ -13,7 +13,6 @@ class OmakaseSessionResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $activeCount = (int) ($this->active_reservations_count ?? 0);
         $capacity = (int) ($this->capacity ?? 3);
 
         return [
@@ -24,7 +23,7 @@ class OmakaseSessionResource extends JsonResource
             'brewer_name' => $this->brewer_name,
             'shared_topic' => $this->shared_topic,
             'capacity' => $capacity,
-            'seats_available' => $this->is_closed ? 0 : max(0, $capacity - $activeCount),
+            'seats_available' => $this->seatsLeft(),
             'is_closed' => (bool) $this->is_closed,
             'closed_reason' => $this->is_closed ? $this->closed_reason : null,
         ];
