@@ -386,3 +386,118 @@ test('hold yang sudah kedaluwarsa tidak mengurangi sisa kursi di API', function 
         ->assertOk()
         ->assertJsonPath('data.0.seats_available', 3);
 });
+
+test('admin ditolak saat menambahkan sesi dengan kapasitas lebih dari 3 kursi', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post(route('admin.schedule.store'), [
+            'date' => '2026-11-28',
+            'start_time' => '10:00',
+            'brewer_name' => 'Raka Pratama',
+            'shared_topic' => 'Eksplorasi Washed Ethiopia',
+            'duration_minutes' => 75,
+            'capacity' => 10,
+        ]);
+
+    $response->assertSessionHasErrors(['capacity']);
+    expect(OmakaseSession::query()->whereDate('date', '2026-11-28')->count())->toBe(0);
+});
+
+test('admin ditolak saat mengubah kapasitas di bawah jumlah kursi yang sudah terpesan', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+
+    $session = OmakaseSession::factory()->create([
+        'date' => '2026-11-28',
+        'start_time' => '10:00:00',
+        'capacity' => 3,
+    ]);
+
+    Reservation::factory()
+        ->omakase($session)
+        ->create()
+        ->seats()
+        ->attach(Seat::factory()->bar()->count(2)->create());
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.schedule.update', $session), [
+            'date' => '2026-11-28',
+            'start_time' => '10:00',
+            'brewer_name' => $session->brewer_name,
+            'shared_topic' => $session->shared_topic,
+            'duration_minutes' => 75,
+            'capacity' => 1,
+        ]);
+
+    $response->assertSessionHasErrors(['capacity']);
+    expect($session->fresh()->capacity)->toBe(3);
+});
+
+test('admin ditolak saat mengubah tanggal atau jam sesi yang sudah memiliki reservasi aktif', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+
+    $session = OmakaseSession::factory()->create([
+        'date' => '2026-11-28',
+        'start_time' => '10:00:00',
+        'capacity' => 3,
+    ]);
+
+    Reservation::factory()
+        ->omakase($session)
+        ->create()
+        ->seats()
+        ->attach(Seat::factory()->bar()->count(1)->create());
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.schedule.update', $session), [
+            'date' => '2026-11-29',
+            'start_time' => '12:30',
+            'brewer_name' => $session->brewer_name,
+            'shared_topic' => $session->shared_topic,
+            'duration_minutes' => 75,
+            'capacity' => 3,
+        ]);
+
+    $response->assertSessionHasErrors(['date', 'start_time']);
+    expect(Carbon::parse($session->fresh()->date)->toDateString())->toBe('2026-11-28')
+        ->and(substr((string) $session->fresh()->start_time, 0, 5))->toBe('10:00');
+});
+
+test('admin tetap dapat mengubah topik sesi yang sudah memiliki reservasi aktif selama tanggal dan jam tidak berubah', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+    $admin = User::factory()->admin()->create();
+
+    $session = OmakaseSession::factory()->create([
+        'date' => '2026-11-28',
+        'start_time' => '10:00:00',
+        'shared_topic' => 'Topik Lama',
+        'capacity' => 3,
+    ]);
+
+    Reservation::factory()
+        ->omakase($session)
+        ->create()
+        ->seats()
+        ->attach(Seat::factory()->bar()->count(1)->create());
+
+    $response = $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.schedule.update', $session), [
+            'date' => '2026-11-28',
+            'start_time' => '10:00',
+            'brewer_name' => $session->brewer_name,
+            'shared_topic' => 'Topik Baru Diperbarui',
+            'duration_minutes' => 75,
+            'capacity' => 3,
+        ]);
+
+    $response->assertSessionHasNoErrors()
+        ->assertSessionHas('success');
+    expect($session->fresh()->shared_topic)->toBe('Topik Baru Diperbarui');
+});
