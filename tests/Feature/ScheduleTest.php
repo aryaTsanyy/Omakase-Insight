@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\CafeHour;
 use App\Models\CafeHourOverride;
 use App\Models\OmakaseSession;
 use App\Models\Reservation;
@@ -500,4 +501,63 @@ test('admin tetap dapat mengubah topik sesi yang sudah memiliki reservasi aktif 
     $response->assertSessionHasNoErrors()
         ->assertSessionHas('success');
     expect($session->fresh()->shared_topic)->toBe('Topik Baru Diperbarui');
+});
+
+test('API cafe-hours mengembalikan jam biasa berdasarkan hari', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+
+    CafeHour::query()->updateOrCreate(
+        ['day_of_week' => 4], // Kamis
+        [
+            'open_time' => '08:00:00',
+            'close_time' => '19:00:00',
+            'is_closed' => false,
+        ]
+    );
+
+    // 2026-11-26 adalah hari Kamis (day_of_week = 4)
+    $this->getJson('/api/cafe-hours?date=2026-11-26')
+        ->assertOk()
+        ->assertJsonPath('data.date', '2026-11-26')
+        ->assertJsonPath('data.day_of_week', 4)
+        ->assertJsonPath('data.open_time', '08:00')
+        ->assertJsonPath('data.close_time', '19:00')
+        ->assertJsonPath('data.is_closed', false);
+});
+
+test('API cafe-hours mengutamakan override pada tanggal khusus', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+
+    CafeHourOverride::factory()->create([
+        'date' => '2026-12-26',
+        'open_time' => '17:00:00',
+        'close_time' => '22:00:00',
+        'is_closed' => false,
+        'preset' => 'Malam',
+    ]);
+
+    $this->getJson('/api/cafe-hours?date=2026-12-26')
+        ->assertOk()
+        ->assertJsonPath('data.open_time', '17:00')
+        ->assertJsonPath('data.close_time', '22:00')
+        ->assertJsonPath('data.is_closed', false)
+        ->assertJsonPath('data.preset', 'Malam');
+});
+
+test('API cafe-hours tetap berjalan saat dipanggil tanpa parameter tanggal', function (): void {
+    $this->travelTo(Carbon::parse('2026-11-20 09:00:00', 'Asia/Jakarta'));
+
+    CafeHour::query()->updateOrCreate(
+        ['day_of_week' => 5], // Jumat (2026-11-20)
+        [
+            'open_time' => '08:00:00',
+            'close_time' => '19:00:00',
+            'is_closed' => false,
+        ]
+    );
+
+    $this->getJson('/api/cafe-hours')
+        ->assertOk()
+        ->assertJsonPath('data.date', '2026-11-20')
+        ->assertJsonPath('data.is_closed', false);
 });
