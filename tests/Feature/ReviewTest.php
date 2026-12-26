@@ -151,3 +151,50 @@ test('API ulasan hanya menampilkan yang disetujui dan tanpa data pribadi', funct
         ->assertJsonMissingPath('data.0.email')
         ->assertJsonStructure(['data' => [['id', 'rating', 'body', 'reviewer', 'service']]]);
 });
+test('admin bisa menyembunyikan ulasan dan approved_at dikosongkan', function () {
+    [$member, $reservation] = memberWithPresentReservation();
+    $review = makeReview($reservation, $member, [
+        'status' => 'approved',
+        'approved_at' => now(),
+    ]);
+
+    $this->actingAs(adminSession())
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.reviews.update', $review), ['action' => 'hide'])
+        ->assertRedirect();
+
+    $review->refresh();
+
+    expect($review->status)->toBe('hidden');
+    expect($review->approved_at)->toBeNull();
+});
+
+test('admin bisa membalas ulasan', function () {
+    [$member, $reservation] = memberWithPresentReservation();
+    $review = makeReview($reservation, $member);
+
+    $this->actingAs(adminSession())
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.reviews.update', $review), [
+            'action' => 'reply',
+            'reply' => 'Terima kasih sudah datang.',
+        ])
+        ->assertRedirect();
+
+    $review->refresh();
+
+    expect($review->reply)->toBe('Terima kasih sudah datang.');
+    expect($review->replied_at)->not->toBeNull();
+});
+
+test('admin bisa menghapus ulasan', function () {
+    [$member, $reservation] = memberWithPresentReservation();
+    $review = makeReview($reservation, $member);
+
+    $this->actingAs(adminSession())
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->delete(route('admin.reviews.destroy', $review))
+        ->assertRedirect(route('admin.reviews.index'));
+
+    $this->assertDatabaseMissing('reviews', ['id' => $review->id]);
+});
