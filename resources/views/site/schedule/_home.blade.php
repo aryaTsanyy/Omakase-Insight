@@ -6,9 +6,6 @@
 
     // Ambil jadwal sesi Omakase mulai hari ini ke depan (dikelompokkan per tanggal, maksimal 4 tanggal terdekat)
     $upcomingSessionsByDate = \App\Models\OmakaseSession::query()
-        ->withCount([
-            'reservations as active_reservations_count' => fn ($q) => $q->whereIn('status', ['hold', 'confirmed']),
-        ])
         ->whereDate('date', '>=', $todayStr)
         ->orderBy('date')
         ->orderBy('start_time')
@@ -77,7 +74,7 @@
                     {{ $cafeTodayLabel }}
                 </p>
             </div>
-            <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium {{ $cafeTodayClosed ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800' }}">
+            <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold {{ $cafeTodayClosed ? 'bg-red-600 text-white' : 'bg-emerald-700 text-white' }}">
                 {{ $cafeTodayClosed ? 'Tutup' : 'Buka' }}
             </span>
         </div>
@@ -123,41 +120,63 @@
                             @foreach ($daySessions as $session)
                                 @php
                                     $slotTime = substr((string) $session->start_time, 0, 5);
-                                    $capacity = (int) ($session->capacity ?? 3);
-                                    $booked = (int) ($session->active_reservations_count ?? 0);
-                                    $remaining = max(0, $capacity - $booked);
+                                    $remaining = $session->seatsLeft();
                                     $isClosed = (bool) $session->is_closed;
                                     $isFull = ! $isClosed && $remaining === 0;
+                                    $isBookable = ! $isClosed && ! $isFull;
+
+                                    $queryParams = [
+                                        'session_id' => $session->id,
+                                        'date' => $dateStr,
+                                        'time' => $slotTime,
+                                    ];
+
+                                    $reservationUrl = \Illuminate\Support\Facades\Route::has('site.reservations.omakase')
+                                        ? route('site.reservations.omakase', $queryParams)
+                                        : (\Illuminate\Support\Facades\Route::has('site.reservations.create')
+                                            ? route('site.reservations.create', array_merge(['service' => 'omakase'], $queryParams))
+                                            : url('/reservations/omakase?' . http_build_query($queryParams)));
                                 @endphp
 
-                                <div class="rounded-2xl border {{ $isClosed ? 'border-red-200 bg-red-50/40' : 'border-line bg-page' }} p-4 space-y-2">
+                                <div class="rounded-2xl border {{ $isClosed ? 'border-red-200 bg-red-50/40' : ($isFull ? 'border-line bg-page opacity-75' : 'border-line bg-page') }} p-4 space-y-2">
                                     <div class="flex items-center justify-between gap-2">
-                                        <span class="text-sm font-semibold text-ink">
+                                        <span class="text-sm font-semibold {{ $isClosed || $isFull ? 'text-ink-secondary line-through' : 'text-ink' }}">
                                             {{ $slotTime }} WIB
                                         </span>
 
                                         @if ($isClosed)
-                                            <span class="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-medium text-red-800">
+                                            <span class="rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                                                 Ditutup
                                             </span>
                                         @elseif ($isFull)
-                                            <span class="rounded-full bg-stone-200 px-2.5 py-0.5 text-[11px] font-medium text-stone-700">
+                                            <span class="rounded-full bg-stone-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                                                 Penuh
                                             </span>
                                         @else
-                                            <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                                            <span class="rounded-full bg-emerald-700 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                                                 {{ $remaining }} kursi tersisa
                                             </span>
                                         @endif
                                     </div>
 
-                                    <p class="text-sm font-medium text-ink leading-snug">
+                                    <p class="text-sm font-medium {{ $isClosed || $isFull ? 'text-ink-secondary' : 'text-ink' }} leading-snug">
                                         {{ $session->shared_topic }}
                                     </p>
 
                                     <p class="text-xs text-ink-secondary">
                                         Brewer: {{ $session->brewer_name }} &middot; {{ $session->duration_minutes ?? 75 }} menit
                                     </p>
+
+                                    @if ($isBookable)
+                                        <div class="pt-1">
+                                            <a
+                                                href="{{ $reservationUrl }}"
+                                                class="inline-flex w-full items-center justify-center rounded-full bg-espresso px-4 py-2 text-xs font-medium text-ink-inverse transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-espresso"
+                                            >
+                                                Pesan sesi ini
+                                            </a>
+                                        </div>
+                                    @endif
                                 </div>
                             @endforeach
                         </div>
