@@ -37,10 +37,25 @@
             </div>
         @endif
 
+        <form method="GET" action="{{ route('admin.reviews.index') }}" class="mt-6 flex flex-wrap items-center gap-2">
+    <input type="hidden" name="tab" value="{{ $tab }}">
+    <label for="rating" class="text-sm text-ink-secondary">Filter rating</label>
+    <select id="rating" name="rating" onchange="this.form.submit()"
+            class="rounded-md border-line text-sm">
+        <option value="">Semua bintang</option>
+        @for ($i = 5; $i >= 1; $i--)
+            <option value="{{ $i }}" @selected($rating === $i)>{{ $i }} bintang</option>
+        @endfor
+    </select>
+    <noscript>
+        <button class="rounded-md bg-espresso px-3 py-1.5 text-sm text-white">Terapkan</button>
+    </noscript>
+</form>
+
         {{-- Tab --}}
-        <nav class="mt-6 flex flex-wrap gap-2 border-b border-stone-200 pb-3">
+        <nav class="mt-6 flex flex-wrap gap-2 border-b border-line pb-3">
             @foreach ($tabs as $key => $label)
-                <a href="{{ route('admin.reviews.index', ['tab' => $key]) }}"
+                <a href="{{ route('admin.reviews.index', ['tab' => $key, 'rating' => $rating]) }}"
                    class="rounded-full px-4 py-1.5 text-sm {{ $tab === $key ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200' }}">
                     {{ $label }} ({{ $counts[$key] }})
                 </a>
