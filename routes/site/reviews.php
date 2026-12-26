@@ -7,10 +7,11 @@ use Illuminate\Support\Facades\Route;
 Route::get('reviews', [ReviewController::class, 'index'])->name('site.reviews.index');
 
 // Khusus member yang login
-Route::middleware('auth')->name('site.')->group(function () {
-    Route::get('reviews/create/{reservation}', [ReviewController::class, 'create'])->name('reviews.create');
-    Route::get('reviews/thanks', [ReviewController::class, 'thanks'])->name('reviews.thanks');
-    Route::post('reviews', [ReviewController::class, 'store'])->name('reviews.store');
+Route::middleware('auth')->group(function () {
+    Route::get('reviews/mine', [ReviewController::class, 'mine'])->name('site.reviews.mine');
+    Route::get('reviews/create/{reservation}', [ReviewController::class, 'create'])->name('site.reviews.create');
+    Route::get('reviews/thanks', [ReviewController::class, 'thanks'])->name('site.reviews.thanks');
+    Route::post('reviews', [ReviewController::class, 'store'])->name('site.reviews.store');
 });
 
 

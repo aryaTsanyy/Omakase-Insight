@@ -51,4 +51,22 @@ class ReviewController extends Controller
     {
         return view('site.reviews.thanks');
     }
+    
+ public function mine(Request $request): View
+{
+    $user = $request->user();
+
+    $pendingVisits = $user->reservations()
+        ->where('attendance', 'present')
+        ->whereDoesntHave('review')
+        ->latest('date')
+        ->get();
+
+    $myReviews = Review::where('user_id', $user->id)
+        ->with('reservation')
+        ->latest()
+        ->get();
+
+    return view('site.reviews.mine', compact('pendingVisits', 'myReviews'));
+}
 }

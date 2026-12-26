@@ -151,3 +151,60 @@ test('API ulasan hanya menampilkan yang disetujui dan tanpa data pribadi', funct
         ->assertJsonMissingPath('data.0.email')
         ->assertJsonStructure(['data' => [['id', 'rating', 'body', 'reviewer', 'service']]]);
 });
+test('pengunjung yang belum login diarahkan ke halaman login', function () {
+    [, $reservation] = memberWithPresentReservation();
+
+    $this->get('/reviews/create/'.$reservation->id)->assertRedirect(route('login'));
+    $this->get('/reviews/mine')->assertRedirect(route('login'));
+});
+
+test('member yang belum hadir tidak bisa membuka form ulasan', function () {
+    $member = User::factory()->create();
+    $guest = Guest::factory()->create(['user_id' => $member->id]);
+    $reservation = Reservation::factory()->create([
+        'guest_id' => $guest->id,
+        'attendance' => 'pending',
+    ]);
+
+    $this->actingAs($member)
+        ->get('/reviews/create/'.$reservation->id)
+        ->assertForbidden();
+});
+
+test('tombol Tulis ulasan hanya muncul untuk kunjungan yang hadir', function () {
+    $member = User::factory()->create();
+    $guest = Guest::factory()->create(['user_id' => $member->id]);
+    $hadir = Reservation::factory()->create([
+        'guest_id' => $guest->id,
+        'attendance' => 'present',
+    ]);
+    $belumHadir = Reservation::factory()->create([
+        'guest_id' => $guest->id,
+        'attendance' => 'pending',
+    ]);
+
+    $this->actingAs($member)
+        ->get('/reviews/mine')
+        ->assertOk()
+        ->assertSee('/reviews/create/'.$hadir->id, false)
+        ->assertDontSee('/reviews/create/'.$belumHadir->id, false);
+});
+
+test('homepage hanya menampilkan ulasan yang disetujui', function () {
+    [$member1, $reservation1] = memberWithPresentReservation();
+    makeReview($reservation1, $member1, [
+        'status' => 'approved',
+        'approved_at' => now(),
+        'body' => 'Ulasan yang sudah disetujui admin.',
+    ]);
+
+    [$member2, $reservation2] = memberWithPresentReservation();
+    makeReview($reservation2, $member2, [
+        'status' => 'pending',
+        'body' => 'Ulasan yang masih menunggu admin.',
+    ]);
+
+    $this->view('site.reviews._home')
+        ->assertSee('Ulasan yang sudah disetujui admin.')
+        ->assertDontSee('Ulasan yang masih menunggu admin.');
+});

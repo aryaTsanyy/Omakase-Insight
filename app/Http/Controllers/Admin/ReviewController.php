@@ -53,9 +53,12 @@ class ReviewController extends Controller
                 break;
 
             case 'hide':
-                $review->update(['status' => 'hidden']);
-                $message = 'Ulasan disembunyikan dari website.';
-                break;
+    $review->update([
+        'status' => 'hidden',
+        'approved_at' => null,
+    ]);
+    $message = 'Ulasan disembunyikan dari website.';
+    break;
 
             default: // reply
                 $review->update([
