@@ -5,6 +5,7 @@ use App\Models\Reservation;
 use App\Models\Review;
 use App\Models\User;
 
+
 /**
  * Catatan: jika factory Reservation/Guest dari Arya butuh kolom tertentu,
  * isi lewat array di helper di bawah. Jangan ubah factory-nya.
@@ -197,4 +198,26 @@ test('admin bisa menghapus ulasan', function () {
         ->assertRedirect(route('admin.reviews.index'));
 
     $this->assertDatabaseMissing('reviews', ['id' => $review->id]);
+});
+test('API ulasan bisa difilter berdasarkan rating', function () {
+    [$member1, $reservation1] = memberWithPresentReservation();
+    makeReview($reservation1, $member1, [
+        'status' => 'approved', 'approved_at' => now(), 'rating' => 5,
+    ]);
+
+    [$member2, $reservation2] = memberWithPresentReservation();
+    makeReview($reservation2, $member2, [
+        'status' => 'approved', 'approved_at' => now(), 'rating' => 3,
+    ]);
+
+    $this->getJson('/api/reviews?rating=5')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.rating', 5);
+});
+
+test('rating di luar 1 sampai 5 ditolak oleh API', function () {
+    $this->getJson('/api/reviews?rating=9')
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('rating');
 });
