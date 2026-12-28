@@ -17,28 +17,31 @@ class ReviewController extends Controller
             ? $request->query('tab')
             : 'all';
 
+        $rating = in_array((int) $request->query('rating'), [1, 2, 3, 4, 5], true)
+            ? (int) $request->query('rating')
+            : null;
+
+        $base = fn() => Review::query()
+            ->when($rating, fn($query) => $query->where('rating', $rating));
+
         $counts = [
-            'all' => Review::count(),
-            'pending' => Review::where('status', 'pending')->count(),
-            'approved' => Review::where('status', 'approved')->count(),
-            'hidden' => Review::where('status', 'hidden')->count(),
+            'all' => $base()->count(),
+            'pending' => $base()->where('status', 'pending')->count(),
+            'approved' => $base()->where('status', 'approved')->count(),
+            'hidden' => $base()->where('status', 'hidden')->count(),
         ];
 
-        $reviews = Review::with(['user', 'reservation'])
-            ->when($tab !== 'all', fn ($query) => $query->where('status', $tab))
+        $reviews = $base()
+            ->with(['user', 'reservation'])
+            ->when($tab !== 'all', fn($query) => $query->where('status', $tab))
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-        // Rata-rata dari ulasan yang tampil di website.
         $average = Review::approved()->avg('rating');
 
-        return view('admin.reviews.index', compact('reviews', 'tab', 'counts', 'average'));
+        return view('admin.reviews.index', compact('reviews', 'tab', 'rating', 'counts', 'average'));
     }
-
-    /**
-     * Satu method untuk tiga aksi: setujui, sembunyikan, balas.
-     */
     public function update(ReplyReviewRequest $request, Review $review): RedirectResponse
     {
         $data = $request->validated();
@@ -53,12 +56,12 @@ class ReviewController extends Controller
                 break;
 
             case 'hide':
-    $review->update([
-        'status' => 'hidden',
-        'approved_at' => null,
-    ]);
-    $message = 'Ulasan disembunyikan dari website.';
-    break;
+                $review->update([
+                    'status' => 'hidden',
+                    'approved_at' => null,
+                ]);
+                $message = 'Ulasan disembunyikan dari website.';
+                break;
 
             default: // reply
                 $review->update([
@@ -70,7 +73,6 @@ class ReviewController extends Controller
 
         return back()->with('success', $message);
     }
-
     public function destroy(Review $review): RedirectResponse
     {
         $review->delete();
