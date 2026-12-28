@@ -5,161 +5,143 @@
         'approved' => 'Tampil',
         'hidden' => 'Disembunyikan',
     ];
-    $statusLabel = [
-        'pending' => ['Menunggu', 'bg-amber-100 text-amber-800'],
-        'approved' => ['Tampil', 'bg-emerald-100 text-emerald-800'],
-        'hidden' => ['Disembunyikan', 'bg-stone-200 text-stone-700'],
-    ];
+    $badge = fn ($review): array => match (true) {
+        $review->status === 'pending' => ['danger', 'Menunggu persetujuan'],
+        $review->status === 'hidden' => ['muted', 'Disembunyikan'],
+        filled($review->reply) => ['outline', 'Dibalas'],
+        default => ['danger', 'Belum dibalas'],
+    };
+    $name = fn ($review): string => $review->user?->name ?? 'Member dihapus';
+    $visit = fn ($review): string => ($review->visit_date ?? $review->created_at)->locale('id')->translatedFormat('D j M');
+    $selected = $reviews->firstWhere('id', (int) old('review_id', request('review'))) ?? $reviews->first();
+    $outlineButton = 'rounded-xl border border-espresso px-4 py-[10px] text-label font-medium text-ink transition hover:bg-sunken';
+    $primaryButton = 'rounded-xl bg-espresso px-4 py-[10px] text-label font-medium text-ink-inverse transition hover:opacity-90';
 @endphp
 
-<x-admin-layout>
-    <div class="mx-auto max-w-4xl px-4 py-8">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <h1 class="text-2xl font-semibold text-stone-900">Ulasan</h1>
-            <div class="text-right">
-                <p class="text-3xl font-semibold text-stone-900">
-                    {{ $average ? number_format($average, 1, ',', '.') : '-' }}
-                    <span class="text-amber-500">★</span>
-                </p>
-                <p class="text-sm text-stone-500">Rata-rata ulasan yang tampil</p>
-            </div>
-        </div>
-
-        @if (session('success'))
-            <div class="mt-6 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                {{ session('success') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="mt-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-800">
-                {{ $errors->first() }}
-            </div>
-        @endif
-
-        <form method="GET" action="{{ route('admin.reviews.index') }}" class="mt-6 flex flex-wrap items-center gap-2">
-    <input type="hidden" name="tab" value="{{ $tab }}">
-    <label for="rating" class="text-sm text-ink-secondary">Filter rating</label>
-    <select id="rating" name="rating" onchange="this.form.submit()"
-            class="rounded-md border-line text-sm">
-        <option value="">Semua bintang</option>
-        @for ($i = 5; $i >= 1; $i--)
-            <option value="{{ $i }}" @selected($rating === $i)>{{ $i }} bintang</option>
-        @endfor
-    </select>
-    <noscript>
-        <button class="rounded-md bg-espresso px-3 py-1.5 text-sm text-white">Terapkan</button>
-    </noscript>
-</form>
-
-        {{-- Tab --}}
-        <nav class="mt-6 flex flex-wrap gap-2 border-b border-line pb-3">
+<x-admin-layout group="data" page="Ulasan">
+    <div class="flex flex-wrap items-center gap-2">
+        <nav class="flex flex-wrap gap-2" aria-label="Status ulasan">
             @foreach ($tabs as $key => $label)
-                <a href="{{ route('admin.reviews.index', ['tab' => $key, 'rating' => $rating]) }}"
-                   class="rounded-full px-4 py-1.5 text-sm {{ $tab === $key ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200' }}">
-                    {{ $label }} ({{ $counts[$key] }})
-                </a>
+                <a
+                    href="{{ route('admin.reviews.index', ['tab' => $key, 'rating' => $rating]) }}"
+                    @class([
+                        'rounded-2xl border px-[14px] py-[7px] text-label font-medium transition',
+                        'border-espresso bg-espresso text-ink-inverse' => $tab === $key,
+                        'border-line bg-surface text-ink hover:bg-sunken' => $tab !== $key,
+                    ])
+                    @if ($tab === $key) aria-current="page" @endif
+                >{{ $label }} ({{ $counts[$key] }})</a>
             @endforeach
         </nav>
 
-        {{-- Daftar --}}
-        <div class="mt-6 space-y-4">
+        <form method="GET" action="{{ route('admin.reviews.index') }}" class="flex items-center gap-2">
+            <input type="hidden" name="tab" value="{{ $tab }}">
+            <label for="rating" class="sr-only">Filter rating</label>
+            <select id="rating" name="rating" onchange="this.form.submit()" class="rounded-2xl border-line bg-surface py-[6px] pl-[14px] pr-9 text-label font-medium text-ink focus:border-espresso focus:ring-espresso">
+                <option value="">Semua bintang</option>
+                @for ($i = 5; $i >= 1; $i--)
+                    <option value="{{ $i }}" @selected($rating === $i)>{{ $i }} bintang</option>
+                @endfor
+            </select>
+            <noscript><button class="{{ $outlineButton }}">Terapkan</button></noscript>
+        </form>
+    </div>
+
+    <div class="mt-4 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_432px]">
+        {{-- Panel / Ulasan pelanggan --}}
+        <section class="flex min-w-0 flex-col gap-3 rounded-[20px] border border-line bg-surface/95 p-5 shadow-glass">
+            <div>
+                <h1 class="font-display text-title font-medium text-ink">Ulasan pelanggan</h1>
+                <p class="mt-1 text-sm text-ink-secondary">
+                    {{ $average ? 'Rating rata-rata '.number_format($average, 1, ',', '.').' dari ulasan yang tampil' : 'Belum ada ulasan yang tampil' }} · {{ $counts['pending'] }} menunggu persetujuan
+                </p>
+            </div>
+
             @forelse ($reviews as $review)
-                <article class="rounded-lg border border-stone-200 bg-white p-5">
-                    <div class="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                            <p class="font-medium text-stone-900">{{ $review->user?->name ?? 'Member dihapus' }}</p>
-                            <p class="text-sm text-stone-500">
-                                {{ $review->service_label }}
-                                @if ($review->visit_date)
-                                    , {{ $review->visit_date->translatedFormat('d F Y') }}
-                                @endif
-                            </p>
-                        </div>
-                        <div class="text-right">
-                            <p class="text-amber-500" aria-label="Rating {{ $review->rating }} dari 5">
-                                {{ str_repeat('★', $review->rating) }}{{ str_repeat('☆', 5 - $review->rating) }}
-                            </p>
-                            <span class="mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs {{ $statusLabel[$review->status][1] }}">
-                                {{ $statusLabel[$review->status][0] }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <p class="mt-3 whitespace-pre-line break-words text-stone-800">{{ $review->body }}</p>
-
-                    @if ($review->reply)
-                        <div class="mt-4 rounded-md bg-stone-50 p-3 text-sm">
-                            <p class="font-medium text-stone-700">Balasan Omakase Insight</p>
-                            <p class="mt-1 whitespace-pre-line break-words text-stone-700">{{ $review->reply }}</p>
-                        </div>
-                    @endif
-
-                    <div class="mt-4 flex flex-wrap items-center gap-2">
-                        @if ($review->status !== 'approved')
-                            <form method="POST" action="{{ route('admin.reviews.update', $review) }}">
-                                @csrf
-                                @method('PUT')
-                                <input type="hidden" name="action" value="approve">
-                                <button class="rounded-md bg-emerald-600 px-4 py-2 sm:px-3 sm:py-1.5 text-sm text-white hover:bg-emerald-700">
-                                    Setujui
-                                </button>
-                            </form>
-                        @endif
-
-                        @if ($review->status !== 'hidden')
-                            <form method="POST" action="{{ route('admin.reviews.update', $review) }}">
-                                @csrf
-                                @method('PUT')
-                                <input type="hidden" name="action" value="hide">
-                                <button class="rounded-md bg-stone-200 px-4 py-2 sm:px-3 sm:py-1.5 text-sm text-stone-800 hover:bg-stone-300">
-                                    Sembunyikan
-                                </button>
-                            </form>
-                        @endif
-
-                        <form method="POST" action="{{ route('admin.reviews.destroy', $review) }}"
-                              onsubmit="return confirm('Hapus ulasan ini? Tindakan ini tidak bisa dibatalkan.')">
-                            @csrf
-                            @method('DELETE')
-                            <button class="rounded-md bg-red-50 px-4 py-2 sm:px-3 sm:py-1.5 text-sm text-red-700 hover:bg-red-100">
-                                Hapus
-                            </button>
-                        </form>
-                    </div>
-
-                    {{-- Balasan --}}
-                    <details class="mt-4" @if ($errors->has('reply') && old('review_id') == $review->id) open @endif>
-                        <summary class="cursor-pointer text-sm font-medium text-stone-700">
-                            {{ $review->reply ? 'Ubah balasan' : 'Tulis balasan' }}
-                        </summary>
-                        <form method="POST" action="{{ route('admin.reviews.update', $review) }}" class="mt-3">
-                            @csrf
-                            @method('PUT')
-                            <input type="hidden" name="action" value="reply">
-                            <input type="hidden" name="review_id" value="{{ $review->id }}">
-                            <textarea name="reply" rows="3" maxlength="500"
-                                      class="w-full rounded-md border-stone-300 text-sm"
-                                      placeholder="Tulis balasan, maksimal 500 karakter">{{ old('review_id') == $review->id ? old('reply') : $review->reply }}</textarea>
-                            @if (old('review_id') == $review->id)
-                                @error('reply')
-                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                                @enderror
-                            @endif
-                            <button class="mt-2 rounded-md bg-stone-900 px-4 py-2 sm:px-3 sm:py-1.5 text-sm text-white hover:bg-stone-700">
-                                Simpan balasan
-                            </button>
-                        </form>
-                    </details>
-                </article>
+                @php([$tone, $statusLabel] = $badge($review))
+                <a
+                    href="{{ request()->fullUrlWithQuery(['review' => $review->id]) }}#detail-ulasan"
+                    @class([
+                        'flex flex-col gap-2 rounded-[14px] border p-[14px] transition',
+                        'border-espresso bg-sunken' => $review->is($selected),
+                        'border-line hover:bg-sunken/60' => ! $review->is($selected),
+                    ])
+                    @if ($review->is($selected)) aria-current="true" @endif
+                >
+                    <span class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span class="text-label font-medium text-ink">{{ $name($review) }}</span>
+                            <span class="text-sm tracking-[0.1em] text-ink" role="img" aria-label="Rating {{ $review->rating }} dari 5">{{ str_repeat('★', $review->rating) }}{{ str_repeat('☆', 5 - $review->rating) }}</span>
+                        </span>
+                        <x-admin.status-badge :tone="$tone">{{ $statusLabel }}</x-admin.status-badge>
+                    </span>
+                    <span class="line-clamp-2 break-words text-sm text-ink">{{ $review->body }}</span>
+                    <span class="text-caption text-ink-secondary">{{ $visit($review) }}</span>
+                </a>
             @empty
-                <div class="rounded-lg border border-dashed border-stone-300 p-10 text-center">
-                    <p class="font-medium text-stone-800">Belum ada ulasan di tab ini.</p>
-                    <p class="mt-1 text-sm text-stone-500">Ulasan baru dari member akan muncul di sini dan menunggu persetujuanmu.</p>
+                <div class="flex flex-col items-center justify-center gap-2 rounded-[14px] bg-sunken/60 px-6 py-16 text-center">
+                    <p class="font-display text-title font-medium text-ink">Belum ada ulasan di sini</p>
+                    <p class="max-w-[420px] text-sm text-ink-secondary">Ulasan baru dari member akan muncul di sini dan menunggu persetujuan Anda.</p>
                 </div>
             @endforelse
-        </div>
 
-        <div class="mt-6">{{ $reviews->links() }}</div>
+            {{ $reviews->links() }}
+        </section>
+
+        {{-- Panel / Detail dan balasan --}}
+        @if ($selected)
+            <section id="detail-ulasan" class="flex min-w-0 scroll-mt-48 flex-col gap-3 rounded-[20px] border border-line bg-surface/95 p-5 shadow-glass" aria-labelledby="detail-ulasan-title">
+                <div>
+                    <h2 id="detail-ulasan-title" class="font-display text-title font-medium text-ink">Ulasan {{ $name($selected) }}</h2>
+                    <p class="mt-1 text-sm text-ink-secondary">
+                        <span class="tracking-[0.1em] text-ink" role="img" aria-label="Rating {{ $selected->rating }} dari 5">{{ str_repeat('★', $selected->rating) }}{{ str_repeat('☆', 5 - $selected->rating) }}</span>
+                        · {{ $visit($selected) }} · {{ $selected->service_label }}
+                    </p>
+                </div>
+
+                <p class="whitespace-pre-line break-words rounded-[14px] border border-line bg-sunken p-[14px] text-sm leading-normal text-ink">{{ $selected->body }}</p>
+
+                <form id="reply-form" method="POST" action="{{ route('admin.reviews.update', $selected) }}" class="flex flex-col gap-2">
+                    @csrf
+                    @method('PUT')
+                    <input type="hidden" name="action" value="reply">
+                    <input type="hidden" name="review_id" value="{{ $selected->id }}">
+                    <label for="reply" class="text-caption uppercase text-ink-secondary">Balasan Anda</label>
+                    <textarea id="reply" name="reply" rows="3" maxlength="500" placeholder="Tulis balasan, maksimal 500 karakter" class="w-full rounded-[14px] border-espresso bg-page p-[14px] text-sm leading-normal text-ink placeholder:text-ink-secondary focus:border-espresso focus:ring-espresso">{{ old('reply', $selected->reply) }}</textarea>
+                    @if ($errors->any())
+                        <p class="text-caption text-danger" role="alert">{{ $errors->first() }}</p>
+                    @endif
+                    <p class="text-caption text-ink-secondary">Balasan tampil di bawah ulasan pada halaman pelanggan.</p>
+                </form>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    @if ($selected->status !== 'approved')
+                        <form method="POST" action="{{ route('admin.reviews.update', $selected) }}">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="action" value="approve">
+                            <button class="{{ $outlineButton }}">{{ $selected->status === 'hidden' ? 'Tampilkan lagi' : 'Setujui' }}</button>
+                        </form>
+                    @endif
+                    @if ($selected->status !== 'hidden')
+                        <form method="POST" action="{{ route('admin.reviews.update', $selected) }}">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="action" value="hide">
+                            <button class="{{ $outlineButton }}">Sembunyikan ulasan</button>
+                        </form>
+                    @endif
+                    <button type="submit" form="reply-form" class="{{ $primaryButton }} ml-auto">{{ $selected->reply ? 'Simpan balasan' : 'Kirim balasan' }}</button>
+                </div>
+
+                <form method="POST" action="{{ route('admin.reviews.destroy', $selected) }}" onsubmit="return confirm('Hapus ulasan ini? Tindakan ini tidak bisa dibatalkan.')" class="border-t border-line pt-3">
+                    @csrf
+                    @method('DELETE')
+                    <button class="text-label font-medium text-danger underline underline-offset-2 hover:opacity-70">Hapus ulasan</button>
+                </form>
+            </section>
+        @endif
     </div>
+
+    <x-admin.toast />
 </x-admin-layout>
