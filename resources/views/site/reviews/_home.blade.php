@@ -1,3 +1,4 @@
+{{-- What guests say di homepage (Seyla): 3 ulasan terbaru yang sudah disetujui. Section tidak tampil bila belum ada ulasan. --}}
 @php
     $homeReviews = \App\Models\Review::approved()
         ->with(['user', 'reservation'])
@@ -7,24 +8,17 @@
 @endphp
 
 @if ($homeReviews->isNotEmpty())
-    <section id="reviews" class="mx-auto max-w-5xl px-4 py-12">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-            <h2 class="text-2xl font-semibold text-ink">What guests say</h2>
-            <a href="{{ route('site.reviews.index') }}" class="text-sm text-ink underline">Lihat semua</a>
-        </div>
+    <section id="reviews" class="scroll-mt-20 border-t border-line px-4 py-16 sm:px-6 lg:py-28">
+        <div class="mx-auto max-w-[1216px]">
+            <x-site.heading overline="Ulasan tamu" title="What guests say">
+                <a href="{{ route('site.reviews.index') }}" class="text-sm text-ink underline underline-offset-4 hover:opacity-70">Lihat semua ulasan</a>
+            </x-site.heading>
 
-        <div class="mt-6 grid gap-6 sm:grid-cols-3">
-            @foreach ($homeReviews as $review)
-                <article class="flex flex-col rounded-lg border border-line bg-white p-5">
-                    <p class="text-amber-500" aria-label="Rating {{ $review->rating }} dari 5">
-                        {{ str_repeat('★', $review->rating) }}{{ str_repeat('☆', 5 - $review->rating) }}
-                    </p>
-                    <p class="mt-3 flex-1 break-words text-ink">
-                        {{ \Illuminate\Support\Str::limit($review->body, 140) }}
-                    </p>
-                    <p class="mt-4 text-sm font-medium text-ink">{{ $review->display_name }}</p>
-                </article>
-            @endforeach
+            <div class="mt-12 grid gap-6 md:grid-cols-3 lg:mt-16">
+                @foreach ($homeReviews as $review)
+                    @include('site.reviews._card', ['review' => $review, 'body' => \Illuminate\Support\Str::limit($review->body, 140)])
+                @endforeach
+            </div>
         </div>
     </section>
 @endif
