@@ -2,44 +2,28 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-/**
- * Range of the admin Rekap (Figma "Admin / 09 Rekap Omzet" 128:2949): a chip (Minggu ini, Bulan ini, 3 bulan) or a
- * custom from–to range of at most one year. The page is a GET, so invalid input goes back to the plain Rekap.
- */
 class RecapRequest extends FormRequest
 {
-    /** Range chips: query value => label. */
     public const RANGES = [
         'minggu' => 'Minggu ini',
         'bulan' => 'Bulan ini',
         '3-bulan' => '3 bulan',
     ];
 
-    /** Longest custom range in days. */
     public const MAX_DAYS = 366;
 
-    /** @var string */
     protected $redirectRoute = 'admin.recap';
 
-    /**
-     * Middleware admin + pin already guard the route.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -49,11 +33,6 @@ class RecapRequest extends FormRequest
         ];
     }
 
-    /**
-     * A custom range may not span more than a year.
-     *
-     * @return array<int, callable>
-     */
     public function after(): array
     {
         return [
@@ -69,11 +48,6 @@ class RecapRequest extends FormRequest
         ];
     }
 
-    /**
-     * Indonesian error messages.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [
@@ -86,19 +60,11 @@ class RecapRequest extends FormRequest
         ];
     }
 
-    /**
-     * Active chip, or "custom" for a from–to range. Default: Bulan ini.
-     */
     public function rangeKey(): string
     {
         return $this->filled('from') ? 'custom' : ($this->validated('range') ?? 'bulan');
     }
 
-    /**
-     * First and last day of the range.
-     *
-     * @return array{0: Carbon, 1: Carbon}
-     */
     public function period(): array
     {
         $today = today();
@@ -111,11 +77,6 @@ class RecapRequest extends FormRequest
         };
     }
 
-    /**
-     * The range as query parameters, for links (export, chips).
-     *
-     * @return array<string, string>
-     */
     public function rangeQuery(): array
     {
         return $this->rangeKey() === 'custom'

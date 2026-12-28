@@ -1,7 +1,4 @@
-{{--
-    Kartu PIN admin di tengah layar (Figma: "Admin / 00 Login · PIN" 146:4158 dan "00c–00g Lupa PIN"), di atas denah
-    ruangan yang samar. Isi kartu lewat slot.
---}}
+{{-- Kartu PIN admin di tengah layar --}}
 @props(['title', 'heading', 'text' => null])
 
 <!DOCTYPE html>

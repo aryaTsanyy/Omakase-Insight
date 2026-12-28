@@ -1,7 +1,4 @@
-{{--
-    Lupa PIN admin (Figma: 00c kirim kode 161:5514, 00d masukkan kode 161:5677, 00e/00f PIN baru 161:6017).
-    $step dari AdminPinResetController: send, code, atau pin. $email sudah disamarkan.
---}}
+{{-- Lupa PIN admin --}}
 @if ($step === 'send')
     <x-pin-card title="Lupa PIN" heading="Lupa PIN?" text="Kami kirim kode 6 digit ke email owner untuk membuat PIN baru.">
         <p class="mt-6 w-full rounded-xl border border-line bg-sunken px-4 py-3 text-left text-label font-medium text-ink">{{ $email }}</p>

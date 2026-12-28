@@ -15,42 +15,29 @@ use App\Services\SeatStatus;
 use App\Services\VisitSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
-/**
- * Omakase reservation wizard for guests and members (Figma "2 · Reservasi non-member" and "3 · Reservasi member"):
- * 01 Visit & Schedule → 02 Take a seat (hold 10 minutes) → 03 Guest Form → 04 Payment (simulated) → Session Pass.
- */
+// Alur: pilih jadwal, pilih kursi (ditahan 10 menit), data tamu, bayar DP, Session Pass.
 class ReservationController extends Controller
 {
-    /**
-     * Step 01: the shared Visit & Schedule page with the Omakase panel active (day and batch).
-     */
     public function create(Request $request, VisitSchedule $schedule): View
     {
         return view('site.reservations.create', $schedule->page($request, VisitSchedule::OMAKASE));
     }
 
-    /**
-     * Step 02: seat buttons B1–B3 with their status at the moment the page opens (no polling yet).
-     */
     public function seats(OmakaseSession $omakaseSession, SeatStatus $seatStatus): View
     {
         return view('site.reservations.seats', [
             'session' => $omakaseSession,
-            'startsAt' => $this->startsAt($omakaseSession),
+            'startsAt' => $omakaseSession->startsAt(),
             'seats' => $seatStatus->forSession($omakaseSession),
             'tableSeats' => Seat::where('zone', Seat::ZONE_TABLE)->orderBy('sort_order')->pluck('code'),
         ]);
     }
 
-    /**
-     * Hold the chosen seats for 10 minutes. The seat rows are locked and their status computed again inside the
-     * transaction, so two guests pressing the button at the same time can never get the same seat.
-     */
+    // Baris kursi dikunci lalu dicek ulang, supaya dua pemesan tidak mendapat kursi yang sama.
     public function hold(HoldSeatsRequest $request, OmakaseSession $omakaseSession, SeatStatus $seatStatus): RedirectResponse
     {
         $codes = $request->validated('seats');
@@ -62,15 +49,14 @@ class ReservationController extends Controller
                 return null;
             }
 
-            $startsAt = $this->startsAt($omakaseSession);
             $total = Reservation::OMAKASE_SEAT_PRICE * $seats->count();
 
             $reservation = Reservation::create([
                 'service_type' => Reservation::SERVICE_OMAKASE,
                 'omakase_session_id' => $omakaseSession->id,
                 'date' => $omakaseSession->date->toDateString(),
-                'start_time' => $startsAt->format('H:i:s'),
-                'end_time' => $startsAt->copy()->addMinutes($omakaseSession->duration_minutes)->format('H:i:s'),
+                'start_time' => $omakaseSession->startsAt()->format('H:i:s'),
+                'end_time' => $omakaseSession->endsAt()->format('H:i:s'),
                 'guest_count' => $seats->count(),
                 'status' => Reservation::STATUS_HOLD,
                 'hold_expires_at' => now()->addMinutes(Reservation::HOLD_MINUTES),
@@ -93,29 +79,21 @@ class ReservationController extends Controller
         return redirect()->route('site.reservations.guest', $reservation);
     }
 
-    /**
-     * Step 03: guest data, pre-filled for a logged-in member. The hold countdown is shown at the top.
-     */
     public function guest(Request $request, Reservation $reservation): View|RedirectResponse
     {
         if ($redirect = $this->redirectUnlessHeld($request, $reservation)) {
             return $redirect;
         }
 
-        $user = $request->user();
-        $memberGuest = $user && ! $user->isAdmin() ? $user->guest : null;
+        $member = $request->user()?->isAdmin() ? null : $request->user();
 
         return view('site.reservations.guest', [
             'reservation' => $reservation->load(['seats', 'omakaseSession', 'guest']),
-            'prefill' => $reservation->guest ?? $memberGuest ?? ($user && ! $user->isAdmin() ? $user : null),
-            'isMember' => $memberGuest !== null,
+            'prefill' => $reservation->guest ?? $member?->guest ?? $member,
+            'isMember' => $member?->guest !== null,
         ]);
     }
 
-    /**
-     * Save the guest data: the member's own guest record, or the guest with the same WhatsApp number (one person,
-     * one row), or a new guest.
-     */
     public function saveGuest(GuestDetailsRequest $request, Reservation $reservation): RedirectResponse
     {
         if ($redirect = $this->redirectUnlessHeld($request, $reservation)) {
@@ -134,9 +112,6 @@ class ReservationController extends Controller
         return redirect()->route('site.reservations.payment', $reservation);
     }
 
-    /**
-     * "Kembali" from the Guest Form: release the held seats right away and go back to the seat buttons.
-     */
     public function release(Request $request, Reservation $reservation): RedirectResponse
     {
         abort_unless(ReservationAccess::allows($request, $reservation), 403);
@@ -148,9 +123,6 @@ class ReservationController extends Controller
         return redirect()->route('site.reservations.seats', $reservation->omakase_session_id);
     }
 
-    /**
-     * Step 04: simulated QRIS payment of the 50% DP while the hold is still running.
-     */
     public function payment(Request $request, Reservation $reservation): View|RedirectResponse
     {
         if ($redirect = $this->redirectUnlessHeld($request, $reservation)) {
@@ -166,10 +138,6 @@ class ReservationController extends Controller
         ]);
     }
 
-    /**
-     * Handle the simulation button. Success: DP recorded, reservation confirmed (still "Belum lunas").
-     * Failed: nothing changes, the seats stay held until the timer runs out.
-     */
     public function pay(SimulatePaymentRequest $request, Reservation $reservation): RedirectResponse
     {
         if ($redirect = $this->redirectUnlessHeld($request, $reservation)) {
@@ -180,29 +148,23 @@ class ReservationController extends Controller
             return redirect()->route('site.reservations.guest', $reservation);
         }
 
+        $payment = [
+            'type' => 'dp',
+            'method' => 'qris_simulated',
+            'amount' => $reservation->dp_amount,
+            'reference' => 'SIM-'.Str::upper(Str::random(8)),
+        ];
+
         if ($request->validated('result') === SimulatePaymentRequest::RESULT_FAILED) {
-            $reservation->payments()->create([
-                'type' => 'dp',
-                'method' => 'qris_simulated',
-                'amount' => $reservation->dp_amount,
-                'status' => 'failed',
-                'reference' => 'SIM-'.Str::upper(Str::random(8)),
-            ]);
+            $reservation->payments()->create([...$payment, 'status' => 'failed']);
 
             return back()->withErrors([
                 'result' => 'Pembayaran gagal (simulasi). Kursi masih ditahan sampai '.$reservation->hold_expires_at->format('H:i').' WIB, silakan coba lagi.',
             ]);
         }
 
-        DB::transaction(function () use ($reservation): void {
-            $reservation->payments()->create([
-                'type' => 'dp',
-                'method' => 'qris_simulated',
-                'amount' => $reservation->dp_amount,
-                'status' => 'success',
-                'reference' => 'SIM-'.Str::upper(Str::random(8)),
-                'paid_at' => now(),
-            ]);
+        DB::transaction(function () use ($reservation, $payment): void {
+            $reservation->payments()->create([...$payment, 'status' => 'success', 'paid_at' => now()]);
 
             $reservation->update([
                 'status' => Reservation::STATUS_CONFIRMED,
@@ -214,9 +176,6 @@ class ReservationController extends Controller
         return redirect()->route('site.reservations.show', $reservation)->with('success', 'DP berhasil dibayar. Kursimu sudah terkonfirmasi.');
     }
 
-    /**
-     * Session Pass of a confirmed reservation.
-     */
     public function show(Request $request, Reservation $reservation): View|RedirectResponse
     {
         abort_unless(ReservationAccess::allows($request, $reservation), 403, 'Buka reservasi ini lewat Cek Reservasi.');
@@ -232,9 +191,6 @@ class ReservationController extends Controller
         ]);
     }
 
-    /**
-     * Shared checks for the steps that need a running hold. Returns a redirect when the step cannot continue.
-     */
     private function redirectUnlessHeld(Request $request, Reservation $reservation): ?RedirectResponse
     {
         abort_unless(ReservationAccess::allows($request, $reservation), 403, 'Buka reservasi ini lewat Cek Reservasi.');
@@ -248,13 +204,5 @@ class ReservationController extends Controller
                 ->route('site.reservations.seats', $reservation->omakase_session_id)
                 ->withErrors(['seats' => 'Waktu tahan kursi (10 menit) sudah habis. Silakan pilih kursi lagi.']),
         };
-    }
-
-    /**
-     * Date and start time of a session combined (Asia/Jakarta).
-     */
-    private function startsAt(OmakaseSession $session): Carbon
-    {
-        return Carbon::parse($session->date->toDateString().' '.$session->start_time);
     }
 }

@@ -1,9 +1,4 @@
-{{--
-    Ganti PIN admin. Figma tidak punya layar "Ganti PIN" sendiri, jadi kartu keypad mengikuti "Admin / 00e Lupa PIN ·
-    PIN baru" (161:6017) dan "00f ulangi PIN" (161:6169), dengan langkah tambahan PIN lama di depan.
-    Tiga langkah di satu form: PIN lama → PIN baru → ulangi. Bisa diketik dengan keypad atau keyboard fisik.
-    Bila server menolak (mis. PIN lama salah), form mulai lagi dari langkah yang salah dan pesan error tampil.
---}}
+{{-- Ganti PIN admin --}}
 @php
     $startStep = $errors->has('current_pin') ? 0 : ($errors->has('pin') ? 1 : 0);
     $error = $errors->first('current_pin') ?: $errors->first('pin');
@@ -34,7 +29,6 @@
                 <p class="mt-0.5 text-caption text-ink-secondary" x-text="'Langkah ' + (step + 1) + ' dari 3 · ' + hints[step]">Langkah 1 dari 3</p>
             </div>
 
-            {{-- Titik PIN --}}
             <div class="flex gap-3" :class="shake && 'animate-[pin-shake_.35s_ease-in-out]'" role="status" :aria-label="values[step].length + ' dari 6 digit terisi'">
                 <template x-for="index in 6" :key="index">
                     <span class="size-3.5 rounded-full border-[1.5px] border-espresso transition-colors duration-150" :class="values[step].length >= index ? 'bg-espresso' : 'bg-transparent'"></span>
@@ -43,7 +37,6 @@
 
             <p class="min-h-[18px] text-caption text-danger" role="alert" x-text="message"></p>
 
-            {{-- Keypad --}}
             <div class="grid grid-cols-3 gap-3">
                 @foreach (['1', '2', '3', '4', '5', '6', '7', '8', '9'] as $digit)
                     <button type="button" @click="press('{{ $digit }}')" class="flex h-14 w-[84px] items-center justify-center rounded-2xl border border-line bg-sunken font-display text-title text-ink transition hover:bg-line active:scale-95" aria-label="Angka {{ $digit }}">{{ $digit }}</button>

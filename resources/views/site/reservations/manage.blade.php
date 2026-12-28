@@ -1,11 +1,7 @@
-{{--
-    Hasil Cek Reservasi (Figma: "Cek Reservasi / 02 Hasil" 229:1949, "03 Konfirmasi batal" 229:1994, "04 Dibatalkan" 229:2048).
-    Variabel: $reservation (confirmed atau cancelled, dengan guest dan seats).
-    Info batas batal dan refund manual di bawah rincian adalah tambahan dari PRD (tidak ada di Figma).
---}}
+{{-- Hasil Cek Reservasi --}}
 @use('App\Models\Reservation')
 @php
-    $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
+    $rupiah = Reservation::rupiah(...);
     $isOmakase = $reservation->service_type === Reservation::SERVICE_OMAKASE;
     $isCancelled = $reservation->status === Reservation::STATUS_CANCELLED;
     $isPaid = $reservation->payment_status === 'paid';
@@ -37,7 +33,6 @@
 <x-site-layout :title="$isCancelled ? 'Reservasi dibatalkan' : 'Reservasi kamu'" :wizard="true">
     <div class="flex min-h-[calc(100vh-72px)] items-center justify-center px-4 py-12">
         @if ($isCancelled)
-            {{-- 04 Dibatalkan --}}
             <div class="flex w-full max-w-[600px] flex-col gap-6 rounded-[40px] border border-line bg-sunken p-6 sm:p-12">
                 <p class="flex w-fit items-center gap-2 rounded-full border border-line px-3 py-1 text-label font-medium text-ink">
                     <span class="size-2 rounded-full bg-danger"></span>
@@ -59,7 +54,6 @@
                 </div>
             </div>
         @else
-            {{-- 02 Hasil + 03 Konfirmasi batal --}}
             <div x-data="{ confirming: false }" class="flex w-full max-w-[640px] flex-col gap-6 rounded-[40px] border border-line bg-sunken p-6 sm:p-12">
                 <p class="flex w-fit items-center gap-2 rounded-full border border-line px-3 py-1 text-label font-medium text-ink">
                     <span class="size-2 rounded-full bg-success"></span>
@@ -103,7 +97,6 @@
                 </div>
 
                 @if ($reservation->canBeCancelledByGuest())
-                    {{-- 03 Konfirmasi batal --}}
                     <div x-show="confirming" x-cloak x-on:keydown.escape.window="confirming = false"
                         class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
                         <div class="fixed inset-0 bg-black/50" x-show="confirming" x-transition.opacity @click="confirming = false" aria-hidden="true"></div>

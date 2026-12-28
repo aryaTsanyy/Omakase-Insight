@@ -8,12 +8,6 @@ use App\Models\User;
 use Database\Seeders\CafeHourSeeder;
 use Database\Seeders\SeatSeeder;
 
-/*
-| Tambah reservasi oleh admin (Arya, feat/admin-dashboard): walk-in atau telepon, Omakase atau Daily café,
-| langsung terkonfirmasi, kursi dicek ulang supaya tidak bentrok dengan wizard tamu.
-| Jam buka dari CafeHourSeeder: Senin–Jumat 08:00–19:00.
-*/
-
 beforeEach(function () {
     $this->seed([SeatSeeder::class, CafeHourSeeder::class]);
     $this->travelTo('2026-12-12 10:20:00'); // Sabtu, sesi 10:00 sedang berjalan

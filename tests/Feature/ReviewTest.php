@@ -260,6 +260,18 @@ test('tombol Tulis ulasan hanya muncul untuk kunjungan yang hadir', function () 
         ->assertDontSee('/reviews/create/'.$belumHadir->id, false);
 });
 
+test('halaman Ulasan saya menampilkan ulasan yang sudah dikirim beserta statusnya', function () {
+    [$member, $reservation] = memberWithPresentReservation();
+    makeReview($reservation, $member, ['body' => 'Kopinya enak sekali.', 'status' => 'pending']);
+
+    $this->actingAs($member)
+        ->get('/reviews/mine')
+        ->assertOk()
+        ->assertSee('Kopinya enak sekali.')
+        ->assertSee('Menunggu persetujuan')
+        ->assertDontSee('?>', false);
+});
+
 test('homepage hanya menampilkan ulasan yang disetujui', function () {
     [$member1, $reservation1] = memberWithPresentReservation();
     makeReview($reservation1, $member1, [

@@ -9,12 +9,7 @@ use App\Models\Seat;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-/**
- * The one source of seat status (PRD bagian 7). Nothing is stored on the seats table: each status is computed from
- * the reservations that occupy a seat (confirmed, or a hold whose hold_expires_at is still in the future).
- *
- * Used by the reservation wizard, the seat APIs and, later, the 3D seat map and the admin room map.
- */
+// Satu-satunya sumber status kursi, dihitung dari reservasi yang masih aktif.
 class SeatStatus
 {
     public const AVAILABLE = 'available';
@@ -25,7 +20,6 @@ class SeatStatus
 
     public const BLOCKED = 'blocked';
 
-    /** Screen labels (Figma legend: Tersedia / Dipilih / Terisi). */
     public const LABELS = [
         self::AVAILABLE => 'Tersedia',
         self::HELD => 'Ditahan',
@@ -33,16 +27,10 @@ class SeatStatus
         self::BLOCKED => 'Ditutup',
     ];
 
-    /**
-     * Status of the bar seats (B1–B3) for one Omakase session. With $allowStarted (admin walk-in) a session that has
-     * started but not ended yet is still open.
-     *
-     * @return Collection<int, array{code: string, zone: string, status: string, held_until: Carbon|null, reservation: Reservation|null}>
-     */
+    // $allowStarted: tamu walk-in masih boleh masuk ke sesi yang sudah mulai tapi belum selesai.
     public function forSession(OmakaseSession $session, bool $allowStarted = false): Collection
     {
-        $startsAt = Carbon::parse($session->date->toDateString().' '.$session->start_time);
-        $closesAt = $allowStarted ? $startsAt->copy()->addMinutes($session->duration_minutes) : $startsAt;
+        $closesAt = $allowStarted ? $session->endsAt() : $session->startsAt();
 
         $reservations = $session->reservations()
             ->active()
@@ -56,9 +44,6 @@ class SeatStatus
         );
     }
 
-    /**
-     * The Omakase session the admin Room Map follows: the one running now, else the next open one (null if none).
-     */
     public static function currentOrNextSession(): ?OmakaseSession
     {
         return OmakaseSession::query()
@@ -68,17 +53,9 @@ class SeatStatus
             ->orderBy('start_time')
             ->limit(20)
             ->get()
-            ->first(fn (OmakaseSession $session): bool => Carbon::parse($session->date->toDateString().' '.$session->start_time)
-                ->addMinutes($session->duration_minutes)
-                ->isFuture());
+            ->first(fn (OmakaseSession $session): bool => $session->endsAt()->isFuture());
     }
 
-    /**
-     * Status of the shared table seats (T1–T5) for a Daily café visit on a date, from a start time, for some hours.
-     * With $allowStarted (admin walk-in) a visit whose start time has just passed is still open.
-     *
-     * @return Collection<int, array{code: string, zone: string, status: string, held_until: Carbon|null, reservation: Reservation|null}>
-     */
     public function forCafe(Carbon|string $date, string $startTime, int $hours, bool $allowStarted = false): Collection
     {
         $startsAt = Carbon::parse(Carbon::parse($date)->toDateString().' '.$startTime);
@@ -97,9 +74,14 @@ class SeatStatus
         );
     }
 
-    /**
-     * Whether the whole visit fits inside one opening range of that day (an override for the date wins over the standard hours).
-     */
+    public function forRoomMap(?OmakaseSession $session): Collection
+    {
+        $now = now();
+
+        return collect($session ? $this->forSession($session) : [])
+            ->concat($this->forCafe($now, $now->format('H:i:s'), 1));
+    }
+
     public static function isCafeOpen(Carbon $startsAt, Carbon $endsAt): bool
     {
         if (! $startsAt->isSameDay($endsAt)) {
@@ -118,13 +100,6 @@ class SeatStatus
         );
     }
 
-    /**
-     * Codes from $codes that can no longer be picked (anything that is not "available").
-     *
-     * @param  Collection<int, array{code: string, status: string}>  $seats
-     * @param  list<string>  $codes
-     * @return list<string>
-     */
     public static function unavailable(Collection $seats, array $codes): array
     {
         return $seats
@@ -135,13 +110,6 @@ class SeatStatus
             ->all();
     }
 
-    /**
-     * Give every seat its status from the reservations that occupy it.
-     *
-     * @param  Collection<int, Seat>  $seats
-     * @param  Collection<int, Reservation>  $reservations
-     * @return Collection<int, array{code: string, zone: string, status: string, held_until: Carbon|null, reservation: Reservation|null}>
-     */
     private function build(Collection $seats, Collection $reservations, bool $isBlocked): Collection
     {
         return $seats->map(function (Seat $seat) use ($reservations, $isBlocked): array {

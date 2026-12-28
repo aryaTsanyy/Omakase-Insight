@@ -1,11 +1,6 @@
-{{--
-    Session Pass (Figma: "Shared / 05 Session Pass", node 51:893; Daily café: "Shared / 05 Session Pass (Daily café)", node 205:1503).
-    Baris "Preference" diganti jenis sesi (PRD bagian 5); Daily café memakai baris Durasi dan jam mulai–selesai.
-    Barcode hanya tampilan untuk pengembangan nanti; check-in sekarang lewat klik admin.
---}}
 @use('App\Models\Reservation')
 @php
-    $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
+    $rupiah = Reservation::rupiah(...);
     $isOmakase = $reservation->service_type === Reservation::SERVICE_OMAKASE;
     $isActive = $reservation->status === Reservation::STATUS_CONFIRMED;
     $isPaid = $reservation->payment_status === 'paid';
@@ -86,7 +81,6 @@
                 @endif
             </div>
 
-            {{-- Perforation + notches --}}
             <div class="relative border-t border-dashed border-line md:border-l md:border-t-0" aria-hidden="true">
                 <span class="absolute -left-[14px] -top-[14px] hidden size-7 rounded-full border border-line bg-page md:block"></span>
                 <span class="absolute -bottom-[14px] -left-[14px] hidden size-7 rounded-full border border-line bg-page md:block"></span>

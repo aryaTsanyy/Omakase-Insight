@@ -1,7 +1,4 @@
-{{--
-    Banner hasil aksi admin. type "success" memakai krem + centang cokelat, "error" memakai merah (hanya untuk peringatan).
-    Muncul dengan fade + geser halus (sama dengan dialog) dan bisa ditutup.
---}}
+{{-- Banner hasil aksi admin --}}
 @props([
     'type' => 'success',
     'message',

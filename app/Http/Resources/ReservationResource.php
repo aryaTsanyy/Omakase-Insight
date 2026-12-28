@@ -6,19 +6,9 @@ use App\Models\Reservation;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/**
- * One reservation in the public API GET /api/reservations/{code} (Cek Reservasi).
- * Deliberately without the guest's name, WhatsApp number or notes: whoever knows the code only sees the booking.
- *
- * @mixin Reservation
- */
+// Tanpa nama dan nomor WhatsApp tamu, karena API ini publik.
 class ReservationResource extends JsonResource
 {
-    /**
-     * Transform the resource into an array.
-     *
-     * @return array<string, mixed>
-     */
     public function toArray(Request $request): array
     {
         return [

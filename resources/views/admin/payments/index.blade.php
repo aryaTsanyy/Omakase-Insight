@@ -1,10 +1,7 @@
-{{--
-    Invoice & follow up admin (Figma: "Admin / Invoice dan Follow Up" 121:3413, nomor WA tidak valid 157:5781).
-    Variabel: $invoices, $selected (invoice di panel kanan atau null), $totalRemaining, $notContacted.
---}}
+{{-- Invoice & follow up admin --}}
 @use('App\Models\Guest')
 @php
-    $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
+    $rupiah = \App\Models\Reservation::rupiah(...);
     $session = fn ($invoice, string $format): string => $invoice->date->locale('id')->translatedFormat($format).' '.substr($invoice->start_time, 0, 5);
 @endphp
 
@@ -23,7 +20,6 @@
     @enderror
 
     <div class="mt-4 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_432px]">
-        {{-- Panel / Invoice belum lunas --}}
         <section class="flex min-w-0 flex-col gap-3 rounded-[20px] border border-line bg-surface/95 p-5 shadow-glass">
             <div>
                 <h1 class="font-display text-title font-medium text-ink">Invoice belum lunas</h1>
@@ -75,7 +71,6 @@
             <p class="text-caption text-ink-secondary">Invoice otomatis hilang dari daftar ini setelah ditandai lunas di Detail Reservasi.</p>
         </section>
 
-        {{-- Panel / Follow up --}}
         @if ($selected)
             @php
                 $number = $selected->whatsAppNumber();

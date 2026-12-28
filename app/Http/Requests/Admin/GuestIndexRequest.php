@@ -2,39 +2,25 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/**
- * Filter of Data Tamu (Figma "Admin / 10 Data Tamu" 128:3332): chip and search text from the top Search Pill.
- * The page is a GET, so invalid input goes back to the plain list instead of the same URL (no redirect loop).
- */
 class GuestIndexRequest extends FormRequest
 {
-    /** Filter chips: query value => label. */
     public const FILTERS = [
         'semua' => 'Semua tamu',
         'sering' => 'Sering datang',
         'baru' => 'Baru bulan ini',
     ];
 
-    /** @var string */
+    // Filter yang tidak valid kembali ke daftar awal, supaya tidak redirect berulang.
     protected $redirectRoute = 'admin.guests.index';
 
-    /**
-     * Middleware admin + pin already guard the route.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -44,11 +30,6 @@ class GuestIndexRequest extends FormRequest
         ];
     }
 
-    /**
-     * Indonesian error messages.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [
@@ -66,14 +47,9 @@ class GuestIndexRequest extends FormRequest
 
     public function search(): ?string
     {
-        return filled($this->validated('q')) ? trim($this->validated('q')) : null;
+        return $this->validated('q');
     }
 
-    /**
-     * Query values to keep when moving between the list and a guest's detail.
-     *
-     * @return array<string, mixed>
-     */
     public function keep(): array
     {
         return array_filter($this->safe()->only(['filter', 'q', 'page']), 'filled');

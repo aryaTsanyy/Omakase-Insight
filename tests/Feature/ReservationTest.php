@@ -9,10 +9,6 @@ use App\Services\ReservationAccess;
 use App\Services\SeatStatus;
 use Database\Seeders\SeatSeeder;
 
-/*
-| Wizard reservasi Omakase (Arya, feat/reservasi): status kursi, hold 10 menit, data tamu, bayar simulasi, Session Pass.
-*/
-
 beforeEach(function () {
     $this->seed(SeatSeeder::class);
 

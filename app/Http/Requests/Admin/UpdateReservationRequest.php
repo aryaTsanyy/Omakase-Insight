@@ -3,14 +3,10 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Reservation;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-/**
- * "Simpan perubahan" in the detail drawer: the attendance segmented control (Belum hadir / Hadir / Tidak hadir).
- */
 class UpdateReservationRequest extends FormRequest
 {
     public function authorize(): bool
@@ -18,9 +14,6 @@ class UpdateReservationRequest extends FormRequest
         return true;
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -28,16 +21,10 @@ class UpdateReservationRequest extends FormRequest
         ];
     }
 
-    /**
-     * Attendance only for a confirmed reservation, and Hadir / Tidak hadir not before the session day.
-     *
-     * @return array<int, callable>
-     */
     public function after(): array
     {
         return [
             function (Validator $validator): void {
-                /** @var Reservation $reservation */
                 $reservation = $this->route('reservation');
 
                 if ($reservation->status !== Reservation::STATUS_CONFIRMED) {
@@ -49,9 +36,6 @@ class UpdateReservationRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

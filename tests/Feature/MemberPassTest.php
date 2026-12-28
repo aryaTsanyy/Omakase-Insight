@@ -8,10 +8,6 @@ use App\Models\User;
 use Database\Seeders\SeatSeeder;
 use Illuminate\Support\Carbon;
 
-/*
-| Member Pass (Arya): kartu member, reservasi mendatang + batal, dan riwayat kunjungan.
-*/
-
 beforeEach(function () {
     $this->seed(SeatSeeder::class);
     $this->travelTo(Carbon::parse('2026-12-11 09:00'));

@@ -8,15 +8,8 @@ use App\Services\RevenueRecap;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/**
- * Rekap omzet admin (Figma "Admin / 09 Rekap Omzet" 128:2949): totals, chart and per-session breakdown for a range,
- * plus "Unduh rekap" as CSV.
- */
 class RecapController extends Controller
 {
-    /**
-     * The Rekap page for the chosen range (default Bulan ini).
-     */
     public function index(RecapRequest $request, RevenueRecap $recap): View
     {
         [$from, $to] = $request->period();
@@ -30,9 +23,6 @@ class RecapController extends Controller
         ]);
     }
 
-    /**
-     * "Unduh rekap": one CSV row per Omakase session in the range, then the totals.
-     */
     public function export(RecapRequest $request, RevenueRecap $recap): StreamedResponse
     {
         [$from, $to] = $request->period();

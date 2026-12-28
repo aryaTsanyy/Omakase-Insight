@@ -8,15 +8,8 @@ use App\Http\Resources\MemberResource;
 use App\Models\User;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
-/**
- * Public member API (PRD /api/members): active members only, without personal data.
- * Unknown or inactive member number: 404 {"message": "Data tidak ditemukan."}.
- */
 class MemberController extends Controller
 {
-    /**
-     * GET /api/members?tier=
-     */
     public function index(MemberIndexRequest $request): AnonymousResourceCollection
     {
         $members = User::members()
@@ -29,9 +22,6 @@ class MemberController extends Controller
         return MemberResource::collection($members);
     }
 
-    /**
-     * GET /api/members/{member_number}
-     */
     public function show(string $memberNumber): MemberResource
     {
         $member = User::members()

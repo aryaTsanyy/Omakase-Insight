@@ -9,10 +9,6 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    /**
-     * Admin dashboard (Figma "Admin / 01b Dashboard (Room Map)" 94:1399), owner only after the PIN. The Room Map 3D
-     * polls admin.seats.status by itself; everything else is read from the database when the page opens.
-     */
     public function __invoke(Request $request, AdminDashboard $dashboard): View
     {
         $next = $dashboard->nextSession();

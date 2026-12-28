@@ -1,7 +1,4 @@
-{{--
-    Cek Reservasi (Figma: "Cek Reservasi / 01 Input" 229:1877 dan "01b Tidak ditemukan" 229:1912).
-    Placeholder kode memakai format yang berlaku (OI-MMDD-NN), bukan contoh lama di Figma.
---}}
+{{-- Cek Reservasi --}}
 @php
     $field = 'block h-12 w-full rounded-xl border bg-surface px-4 text-sm text-ink placeholder:text-ink-disabled focus:border-line-strong focus:ring-0';
     $fields = [

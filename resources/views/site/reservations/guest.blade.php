@@ -1,7 +1,4 @@
-{{--
-    Wizard 03 · Guest Form (Figma: "Non-member / 03 Guest Information (v2)", node 199:936). Untuk member, data terisi otomatis.
-    Variabel: $reservation (status hold), $prefill (Guest atau User atau null), $isMember.
---}}
+{{-- Wizard 03 · Guest Form --}}
 @php
     $phoneValue = $prefill?->phone ? '0'.substr($prefill->phone, 2) : '';
     $field = 'block h-12 w-full rounded-xl border bg-surface px-4 text-sm text-ink placeholder:text-ink-disabled focus:border-line-strong focus:ring-0 read-only:opacity-70';

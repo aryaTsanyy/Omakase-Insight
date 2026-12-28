@@ -5,31 +5,18 @@ namespace App\Http\Requests;
 use App\Models\Reservation;
 use App\Models\Seat;
 use App\Services\SeatStatus;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-/**
- * Shared rules for a Daily café visit (date + start time + 1–4 hours, and optionally table seats T1–T5),
- * used by the wizard steps, the final submit and the public seat API.
- *
- * @mixin FormRequest
- */
 trait ValidatesCafeVisit
 {
-    /** Start times are offered every 30 minutes (08:00, 08:30, …). */
     public const START_TIME_PATTERN = '/^([01]\d|2[0-3]):(00|30)$/';
 
     public const MIN_HOURS = 1;
 
     public const MAX_HOURS = 4;
 
-    /**
-     * Format rules for the visit, plus the seats when $withSeats is true.
-     *
-     * @return array<string, array<mixed>>
-     */
     protected function cafeVisitRules(bool $withSeats): array
     {
         $rules = [
@@ -46,11 +33,6 @@ trait ValidatesCafeVisit
         return $rules;
     }
 
-    /**
-     * The visit must start in the future and fit inside one opening range of that day (cafe_hours or the date's
-     * override). With $checkSeats, the chosen seats must still be free for the whole visit (the controller checks
-     * again inside a locked transaction before saving).
-     */
     protected function validateCafeVisit(Validator $validator, bool $checkSeats): void
     {
         if ($validator->errors()->hasAny(['date', 'start', 'hours'])) {
@@ -86,11 +68,6 @@ trait ValidatesCafeVisit
         }
     }
 
-    /**
-     * Indonesian messages for the visit fields.
-     *
-     * @return array<string, string>
-     */
     protected function cafeVisitMessages(): array
     {
         return [
@@ -110,35 +87,21 @@ trait ValidatesCafeVisit
         ];
     }
 
-    /**
-     * Start of the visit (Asia/Jakarta).
-     */
     public function visitStartsAt(): Carbon
     {
         return Carbon::parse($this->input('date').' '.$this->input('start'));
     }
 
-    /**
-     * End of the visit.
-     */
     public function visitEndsAt(): Carbon
     {
         return $this->visitStartsAt()->addHours($this->visitHours());
     }
 
-    /**
-     * Duration in hours.
-     */
     public function visitHours(): int
     {
         return (int) $this->input('hours');
     }
 
-    /**
-     * Chosen seat codes, sorted (T1, T3, …).
-     *
-     * @return list<string>
-     */
     public function seatCodes(): array
     {
         $codes = array_values(array_map('strval', (array) $this->input('seats', [])));
@@ -147,11 +110,6 @@ trait ValidatesCafeVisit
         return $codes;
     }
 
-    /**
-     * The visit as route parameters, to link back to a wizard step.
-     *
-     * @return array{date: mixed, start: mixed, hours: mixed}
-     */
     public function visitQuery(): array
     {
         return $this->only(['date', 'start', 'hours']);

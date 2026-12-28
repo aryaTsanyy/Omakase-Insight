@@ -6,9 +6,6 @@ use App\Models\Reservation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/**
- * "Tandai lunas di tempat": the rest of the bill was paid at the cashier.
- */
 class SettleReservationRequest extends FormRequest
 {
     public function authorize(): bool
@@ -16,24 +13,15 @@ class SettleReservationRequest extends FormRequest
         return true;
     }
 
-    /**
-     * No fields; the checks below are about the reservation itself.
-     *
-     * @return array<string, mixed>
-     */
     public function rules(): array
     {
         return [];
     }
 
-    /**
-     * @return array<int, callable>
-     */
     public function after(): array
     {
         return [
             function (Validator $validator): void {
-                /** @var Reservation $reservation */
                 $reservation = $this->route('reservation');
 
                 if ($reservation->status !== Reservation::STATUS_CONFIRMED) {

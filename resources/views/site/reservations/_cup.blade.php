@@ -1,4 +1,4 @@
-{{-- Ilustrasi cangkir di aside langkah 01 (Figma: Aside / Background+Shadow). --}}
+{{-- Ilustrasi cangkir di aside langkah 01 --}}
 <div class="flex justify-center py-6" aria-hidden="true">
     <div class="flex size-24 items-center justify-center opacity-80">
         <div class="relative h-12 w-16 rounded-b-xl border-2 border-roast">

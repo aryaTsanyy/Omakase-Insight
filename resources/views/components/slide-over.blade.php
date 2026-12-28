@@ -1,8 +1,4 @@
-{{--
-    Panel geser dari kanan. Dibuka/ditutup dengan event yang sama seperti <x-modal>:
-    $dispatch('open-modal', 'nama'), $dispatch('close-modal', 'nama'), atau $dispatch('close') dari dalam panel.
-    Isi slot sebaiknya berupa kolom flex (header, isi yang bisa di-scroll, footer) agar header dan footer menempel.
---}}
+{{-- Panel geser dari kanan --}}
 @props([
     'name',
     'show' => false,
@@ -48,7 +44,6 @@
     aria-modal="true"
     @if ($label) aria-label="{{ $label }}" @endif
 >
-    {{-- Latar redup: klik untuk menutup --}}
     <div
         x-show="show"
         x-on:click="show = false"
@@ -61,7 +56,6 @@
         x-transition:leave-end="opacity-0"
     ></div>
 
-    {{-- Panel: tinggi penuh layar (dengan jarak 12px), geser masuk/keluar dari kanan --}}
     <div
         x-ref="panel"
         x-show="show"

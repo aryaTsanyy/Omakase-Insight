@@ -1,11 +1,4 @@
-{{--
-    Panel Daily café langkah 01 (Figma: "Non-member / 01 Visit & Schedule (Daily café)", node 2:2989; versi member
-    208:1553 sama). Pilih hari buka café, jam mulai + durasi 1–4 jam di tempat (Alpine), lalu "Continue to take a seat"
-    (GET ke langkah 02). Kartu Omakase memanggil switchTo('omakase') dari halaman.
-    Pilihan "Jam mulai" tidak ada di Figma (Figma hanya durasi); ditambahkan karena PRD meminta jam mulai + durasi.
-    Variabel $cafe dari VisitSchedule::cafe(): month, openDates, selectedDate, startTimesByDate, dateLabels,
-    selectedStart, selectedHours, hoursCaption.
---}}
+{{-- Panel Daily café langkah 01 --}}
 @php
     $selectedDate = $cafe['selectedDate'];
     $startTimes = $cafe['startTimesByDate'][$selectedDate] ?? [];
@@ -40,7 +33,6 @@
     @include('site.reservations._steps', ['current' => 1, 'flow' => 'cafe'])
 
     <div class="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-16">
-        {{-- Aside (Figma: Aside / Background+Shadow) --}}
         <aside class="flex w-full flex-col gap-8 rounded-[40px] bg-sunken p-8 drop-shadow-[0_1px_1px_rgba(0,0,0,0.05)] sm:p-10 lg:sticky lg:top-24 lg:w-[372px] lg:shrink-0">
             <div class="flex flex-col gap-8">
                 <p class="text-[12px] font-bold uppercase leading-4 tracking-[2px] text-ink/60">Your reservation</p>
@@ -76,7 +68,6 @@
         </aside>
 
         <div class="flex min-w-0 flex-1 flex-col gap-20">
-            {{-- Section 01: Choose your visit --}}
             <section class="flex flex-col gap-6">
                 <div>
                     <p class="text-[12px] font-bold uppercase leading-4 tracking-[2px] text-ink/40">Section 01</p>
@@ -100,7 +91,6 @@
                 </div>
             </section>
 
-            {{-- Section 02: Pick a day --}}
             <section class="flex flex-col gap-6">
                 <div>
                     <p class="text-[12px] font-bold uppercase leading-4 tracking-[2px] text-ink/40">Section 02</p>
@@ -120,7 +110,6 @@
                 @endif
             </section>
 
-            {{-- Section 03: Pick a batch / duration --}}
             @if ($selectedDate)
                 <form method="GET" action="{{ route('site.reservations.cafe.seats') }}" class="flex flex-col gap-6">
                     <input type="hidden" name="date" :value="date" value="{{ $selectedDate }}">

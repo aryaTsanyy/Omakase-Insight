@@ -1,9 +1,4 @@
-{{--
-    Wizard Daily café 03 · Your details (Figma: "v2 / Your Details / Daily café / Non-member / Desktop", node 205:1407;
-    member 212:1686, mobile 206:1561). Untuk member, data terisi otomatis dan nomor WhatsApp terkunci.
-    Banner "ditahan 10 menit" di Figma sengaja tidak dipakai: PRD Daily café tanpa hold, kursi dicek ulang saat konfirmasi.
-    Variabel: $visit (date, start, hours), $startsAt, $endsAt, $seatCodes, $prefill (Guest atau User atau null), $isMember.
---}}
+{{-- Wizard Daily café 03 · Your details --}}
 @php
     $phoneValue = $prefill?->phone ? '0'.substr($prefill->phone, 2) : '';
     $field = 'block h-12 w-full rounded-xl border bg-surface px-4 text-sm text-ink placeholder:text-ink-disabled focus:border-line-strong focus:ring-0 read-only:opacity-70';

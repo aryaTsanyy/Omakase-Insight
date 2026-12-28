@@ -6,33 +6,17 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/**
- * "Tautan atur kata sandi" for a member account the admin created (no public register).
- * The link opens the password reset page of Breeze with a broker token; with MAIL_MAILER=log
- * the mail lands in storage/logs/laravel.log.
- */
 class SetPasswordNotification extends Notification
 {
     use Queueable;
 
-    /**
-     * Create a new notification instance.
-     */
     public function __construct(public string $token) {}
 
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
     public function via(object $notifiable): array
     {
         return ['mail'];
     }
 
-    /**
-     * Get the mail representation of the notification.
-     */
     public function toMail(object $notifiable): MailMessage
     {
         $minutes = config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
@@ -46,9 +30,6 @@ class SetPasswordNotification extends Notification
             ->salutation('Salam, Omakase Insight');
     }
 
-    /**
-     * The set-password page for this token and email.
-     */
     public function url(object $notifiable): string
     {
         return route('password.reset', [

@@ -2,24 +2,15 @@
 
 namespace App\Http\Requests\Auth;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class VerifyPinRequest extends FormRequest
 {
-    /**
-     * Only a logged in admin reaches the PIN form (route middleware "auth" + "admin").
-     */
     public function authorize(): bool
     {
         return (bool) $this->user()?->isAdmin();
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -27,11 +18,6 @@ class VerifyPinRequest extends FormRequest
         ];
     }
 
-    /**
-     * Indonesian error messages shown under the PIN field.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

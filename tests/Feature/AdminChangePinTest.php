@@ -3,10 +3,6 @@
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
-/*
-| Ganti PIN admin (Arya, feat/admin-rekap-pin): PIN lama + PIN baru 2 kali, disimpan ter-hash, pengingat PIN bawaan hilang.
-*/
-
 beforeEach(function () {
     $this->admin = User::factory()->admin()->create(); // PIN bawaan 000000
 });

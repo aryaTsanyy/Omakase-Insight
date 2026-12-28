@@ -1,4 +1,4 @@
-{{-- Tombol pil homepage (Figma: Button). variant: primary, outline, light (di atas gelap), outline-light. --}}
+{{-- Tombol pil homepage --}}
 @props(['href', 'variant' => 'outline'])
 
 <a href="{{ $href }}" {{ $attributes->class([

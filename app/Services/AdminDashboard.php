@@ -12,21 +12,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
-/**
- * Numbers for the admin dashboard (Figma "Admin / 01b Dashboard (Room Map)" 94:1399), all read from the database.
- * Money is simulated: the DP is the QRIS simulation, the rest is paid at the venue.
- */
 class AdminDashboard
 {
     public function __construct(private SeatStatus $seatStatus) {}
 
-    /**
-     * "Ringkasan hari ini": today's confirmed reservations, Omakase money and seats, and check-ins.
-     *
-     * @return array{reservations: int, omakase: int, cafe: int, dp: int, remaining: int, potential: int, seats_taken: int, seats_capacity: int, present: int, has_session: bool}
-     */
     public function today(): array
     {
         $reservations = Reservation::query()
@@ -43,7 +33,7 @@ class AdminDashboard
             'omakase' => $omakase->count(),
             'cafe' => $reservations->count() - $omakase->count(),
             'dp' => (int) $omakase->sum('dp_amount'),
-            'remaining' => (int) $omakase->where('payment_status', '!=', 'paid')->sum(fn (Reservation $reservation): int => $reservation->remainingAmount()),
+            'remaining' => (int) $omakase->where('payment_status', '!=', 'paid')->sum->remainingAmount(),
             'potential' => (int) $omakase->sum('total_amount'),
             'seats_taken' => (int) $omakase->sum('seats_count'),
             'seats_capacity' => (int) $sessions->sum('capacity'),
@@ -52,11 +42,6 @@ class AdminDashboard
         ];
     }
 
-    /**
-     * Status pill "Sesi terdekat": the session the Room Map follows and how many of its seats are taken.
-     *
-     * @return array{session: OmakaseSession, starts_at: Carbon, taken: int, slots: list<string>}|null
-     */
     public function nextSession(): ?array
     {
         $session = SeatStatus::currentOrNextSession();
@@ -67,7 +52,7 @@ class AdminDashboard
 
         return [
             'session' => $session,
-            'starts_at' => Carbon::parse($session->date->toDateString().' '.$session->start_time),
+            'starts_at' => $session->startsAt(),
             'taken' => $session->capacity - $session->seatsLeft(),
             'slots' => OmakaseSession::query()
                 ->whereDate('date', $session->date)
@@ -79,26 +64,16 @@ class AdminDashboard
         ];
     }
 
-    /**
-     * Status pill "Invoice belum lunas": confirmed Omakase reservations from today on that still owe the rest.
-     *
-     * @return array{count: int, amount: int}
-     */
     public function unpaid(): array
     {
-        $reservations = $this->unpaidQuery()->get();
+        $reservations = Reservation::query()->unpaidInvoices()->get();
 
         return [
             'count' => $reservations->count(),
-            'amount' => (int) $reservations->sum(fn (Reservation $reservation): int => $reservation->remainingAmount()),
+            'amount' => (int) $reservations->sum->remainingAmount(),
         ];
     }
 
-    /**
-     * "Reservasi terdekat": confirmed reservations that have not ended yet, soonest first.
-     *
-     * @return Collection<int, Reservation>
-     */
     public function upcoming(int $limit = 5): Collection
     {
         $now = now();
@@ -116,14 +91,9 @@ class AdminDashboard
             ->get();
     }
 
-    /**
-     * "Aktivitas terbaru": DP received, check-ins, new reservations and cancellations, newest first.
-     *
-     * @return Collection<int, array{at: Carbon, text: string}>
-     */
     public function activity(int $limit = 4): Collection
     {
-        $firstName = fn (Reservation $reservation): string => $reservation->guest ? Str::before(trim($reservation->guest->name), ' ') : 'Tamu';
+        $firstName = fn (Reservation $reservation): string => $reservation->guest?->firstName() ?? 'Tamu';
 
         $payments = Payment::query()
             ->with('reservation.guest', 'reservation.seats')
@@ -136,7 +106,7 @@ class AdminDashboard
                 'at' => $payment->paid_at,
                 'text' => ($payment->type === 'dp' ? 'DP ' : 'Pelunasan ')
                     .trim($payment->reservation->seatCodes().' · '.$firstName($payment->reservation), ' ·')
-                    .' masuk '.$this->rupiah($payment->amount),
+                    .' masuk '.Reservation::rupiah($payment->amount),
             ]);
 
         $checkIns = Reservation::query()
@@ -179,17 +149,9 @@ class AdminDashboard
             ->values();
     }
 
-    /**
-     * "Komposisi kursi": the same 8 seats as the Room Map (B1–B3 of the map session, T1–T5 from now for one hour).
-     *
-     * @return array{total: int, booked: int, held: int, empty: int}
-     */
     public function seatComposition(?OmakaseSession $session): array
     {
-        $now = now();
-        $seats = ($session ? $this->seatStatus->forSession($session) : collect())
-            ->concat($this->seatStatus->forCafe($now->toDateString(), $now->format('H:i:s'), 1));
-
+        $seats = $this->seatStatus->forRoomMap($session);
         $booked = $seats->where('status', SeatStatus::BOOKED)->count();
         $held = $seats->where('status', SeatStatus::HELD)->count();
 
@@ -201,11 +163,6 @@ class AdminDashboard
         ];
     }
 
-    /**
-     * "Omzet DP akhir pekan": DP of confirmed Omakase reservations on the last session days up to today.
-     *
-     * @return Collection<int, array{date: Carbon, amount: int}>
-     */
     public function dpPerSessionDay(int $days = 6): Collection
     {
         $dates = OmakaseSession::query()
@@ -232,12 +189,6 @@ class AdminDashboard
         ]);
     }
 
-    /**
-     * Pill "Pengingat" (Figma 01f 172:6171): things the owner should act on. Tomorrow's café hours when they still
-     * follow the standard week (no override set), and the default admin PIN 000000 when it was never changed.
-     *
-     * @return list<array{key: string, title: string, text: string, action: string|null, url: string|null}>
-     */
     public function reminders(User $admin): array
     {
         $reminders = [];
@@ -270,20 +221,5 @@ class AdminDashboard
         }
 
         return $reminders;
-    }
-
-    /**
-     * Confirmed Omakase reservations from today on that are not settled yet.
-     *
-     * @return Builder<Reservation>
-     */
-    private function unpaidQuery(): Builder
-    {
-        return Reservation::query()->unpaidInvoices();
-    }
-
-    private function rupiah(int $amount): string
-    {
-        return 'Rp '.number_format($amount, 0, ',', '.');
     }
 }

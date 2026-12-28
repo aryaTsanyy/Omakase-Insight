@@ -10,10 +10,6 @@ use App\Models\User;
 use Database\Seeders\SeatSeeder;
 use Illuminate\Support\Carbon;
 
-/*
-| Invoice & follow up admin (Arya): daftar reservasi Omakase yang sisa pembayarannya belum lunas + catatan follow up.
-*/
-
 beforeEach(function () {
     $this->seed(SeatSeeder::class);
     $this->travelTo(Carbon::parse('2026-12-12 09:00')); // Sabtu

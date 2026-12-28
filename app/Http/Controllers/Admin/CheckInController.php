@@ -10,15 +10,8 @@ use App\Models\Reservation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
-/**
- * Check-in by click (Figma: Check-in valid 121:2510, kode tidak ditemukan 121:2818, sudah dipakai 121:3113).
- * The admin types the pass code; scanning the barcode comes later (PRD).
- */
 class CheckInController extends Controller
 {
-    /**
-     * Code form plus the result card for the typed code.
-     */
     public function index(CheckInLookupRequest $request): View
     {
         $code = $request->code();
@@ -38,9 +31,6 @@ class CheckInController extends Controller
         ]);
     }
 
-    /**
-     * "Tandai hadir & lunas" or "Hanya tandai hadir".
-     */
     public function store(CheckInRequest $request, Reservation $reservation): RedirectResponse
     {
         $reservation->setAttendance('present');
@@ -54,9 +44,6 @@ class CheckInController extends Controller
             ->with('success', ($reservation->guest?->name ?? 'Tamu').' sudah check-in'.($request->boolean('settle') ? ' dan lunas.' : '.'));
     }
 
-    /**
-     * "Batalkan check-in": back to Belum hadir.
-     */
     public function destroy(UndoCheckInRequest $request, Reservation $reservation): RedirectResponse
     {
         $reservation->setAttendance('pending');
@@ -66,9 +53,6 @@ class CheckInController extends Controller
             ->with('success', 'Check-in '.$reservation->code.' dibatalkan.');
     }
 
-    /**
-     * Which result card to show: valid, not_found, used, cancelled, expired, unpaid or other_day.
-     */
     private function state(?Reservation $reservation): string
     {
         return match (true) {

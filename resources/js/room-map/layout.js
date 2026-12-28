@@ -1,10 +1,4 @@
-/**
- * Denah ruangan The Pause untuk Room Map 3D (Figma: komponen "Room Map 3D", symbol 84:1323).
- *
- * Semua ukuran dalam piksel Figma dilihat dari atas (x ke kanan, z ke depan/pintu), lalu dibagi 100 saat dibangun,
- * jadi ruangan kira-kira 8,6 x 3,3 satuan. Tinggi (h) sudah dalam satuan three.js.
- * Kode kursi harus sama dengan kolom seats.code (B1–B3 Brewer Bar, T1–T5 meja bersama).
- */
+// Ukuran dalam piksel Figma dilihat dari atas, dibagi 100 saat dibangun. Kode kursi harus sama dengan seats.code.
 export const ROOM = { width: 860, depth: 330 };
 
 export const WALL = { height: 0.7, thickness: 8 };
@@ -18,7 +12,6 @@ export const WALLS = [
     { name: 'Curb right', x: 205, z: 322, w: 655, d: 8, h: 0.1 },
 ];
 
-/** Meja bersama (Daily café) dan Brewer Bar bentuk U yang terbuka ke depan. */
 export const FURNITURE = [
     { name: 'Shared table', x: 14, z: 16, w: 450, d: 122, h: 0.3 },
     { name: 'Brewer bar left', x: 572, z: 16, w: 82, d: 228, h: 0.55 },
@@ -26,7 +19,6 @@ export const FURNITURE = [
     { name: 'Brewer bar back', x: 654, z: 16, w: 110, d: 56, h: 0.55 },
 ];
 
-/** Pusat tiap kursi (stool bulat). */
 export const SEATS = [
     { code: 'B1', zone: 'bar', x: 524, z: 66 },
     { code: 'B2', zone: 'bar', x: 524, z: 138 },
@@ -46,13 +38,11 @@ export const PLANT = { x: 44, z: 290 };
 
 export const BREWER_LABEL = { x: 709, z: 160 };
 
-/** Catatan di atas zona yang tidak dipakai layanan ini (mis. meja bersama saat memilih kursi Omakase). */
 export const ZONE_NOTES = {
     table: { text: 'Bukan untuk sesi Omakase', x: 239, z: 77, y: 0.3 },
     bar: { text: 'Khusus sesi Omakase', x: 709, z: 44, y: 0.55 },
 };
 
-/** Warna dari Figma (Foundations + komponen Room Map 3D). */
 export const COLORS = {
     outline: 0x431d0d,
     outlineMuted: 0xb89c86,
@@ -67,10 +57,6 @@ export const COLORS = {
     leaf: 0xe9dfd4,
 };
 
-/**
- * Tampilan kursi per status. "inactive" = kursi yang tidak ada di respons API (zona lain), "hover" hanya saat
- * kursi tersedia disorot di mode pilih.
- */
 export const SEAT_STYLES = {
     available: { top: 0xf7f5f0, side: 0xb89c86, outline: 0x431d0d },
     hover: { top: 0xeee8e1, side: 0xb89c86, outline: 0x431d0d },

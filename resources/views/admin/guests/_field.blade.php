@@ -1,8 +1,4 @@
-{{--
-    Satu field form di dialog admin (Figma: input krem bergaris espresso). old() dan pesan error hanya dipakai
-    kalau form yang gagal validasi adalah dialog yang sama (old('_dialog') === $dialog).
-    Variabel: $dialog, $name, $label, $value, opsional $type (text|email|textarea), $required, $maxlength, $placeholder, $inputmode.
---}}
+{{-- Satu field form di dialog admin --}}
 @php
     $type ??= 'text';
     $id = 'field-'.$name.'-'.\Illuminate\Support\Str::random(4);

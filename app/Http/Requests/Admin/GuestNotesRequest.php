@@ -2,27 +2,15 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * "Ubah catatan" of Data Tamu: job, drink preferences and background notes the brewer reads before a session.
- */
 class GuestNotesRequest extends FormRequest
 {
-    /**
-     * Middleware admin + pin already guard the route.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -32,11 +20,6 @@ class GuestNotesRequest extends FormRequest
         ];
     }
 
-    /**
-     * Indonesian error messages.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [
@@ -46,11 +29,6 @@ class GuestNotesRequest extends FormRequest
         ];
     }
 
-    /**
-     * Validated values ready for Guest::update().
-     *
-     * @return array{background: ?string, preferences: list<string>, notes: ?string}
-     */
     public function guestData(): array
     {
         return [
@@ -60,11 +38,6 @@ class GuestNotesRequest extends FormRequest
         ];
     }
 
-    /**
-     * Split a comma separated text into trimmed, unique chips.
-     *
-     * @return list<string>
-     */
     public static function splitPreferences(?string $text): array
     {
         return collect(explode(',', (string) $text))

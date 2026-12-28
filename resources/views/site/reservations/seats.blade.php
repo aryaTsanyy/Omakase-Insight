@@ -1,8 +1,4 @@
-{{--
-    Wizard 02 · Take a seat (Figma: "Non-member / 02 Take a Seat (v2)", node 184:1047).
-    Denah ruangan = komponen Blade room-map (three.js), status kursi diperbarui tiap 5 detik dari API.
-    Status awal dari SeatStatus saat halaman dibuka; server cek ulang saat submit.
---}}
+{{-- Wizard 02 · Take a seat --}}
 @use('App\Models\Reservation')
 @use('App\Services\SeatStatus')
 @php
@@ -68,8 +64,7 @@
                     </div>
                 @endif
 
-                {{-- Room Map 3D (komponen milik Arya: resources/views/components/room-map.blade.php). Klik kursi di peta
-                     atau tombol cadangan → toggle(); kursi pilihan yang diambil tamu lain dilepas otomatis. --}}
+                {{-- Kursi pilihan yang diambil tamu lain dilepas otomatis --}}
                 <x-room-map
                     mode="select"
                     :url="route('api.seats.omakase', $session)"
@@ -80,7 +75,6 @@
                     x-on:room-map-lost="$event.detail.codes.forEach(code => selected.includes(code) && toggle(code))"
                 />
 
-                {{-- Selected seats --}}
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex min-h-[37px] flex-wrap items-center gap-3">
                         <p class="text-overline font-bold uppercase text-ink-secondary">Kursi dipilih</p>
@@ -93,7 +87,6 @@
                 </div>
                 <p class="text-caption text-ink-secondary">Pilih atau batalkan kursi dengan mengklik peta. Omakase maksimal 3 kursi per reservasi.</p>
 
-                {{-- Footer --}}
                 <div class="flex items-center justify-between border-t border-line pt-6">
                     <a href="{{ route('site.reservations.create', ['date' => $session->date->toDateString()]) }}" class="rounded-full px-6 py-3 text-sm text-ink transition hover:bg-sunken">Kembali</a>
                     <button type="submit" class="rounded-full bg-espresso px-6 py-3 text-sm text-ink-inverse transition hover:opacity-90 disabled:opacity-40" :disabled="selected.length === 0">Lanjut ke data diri</button>

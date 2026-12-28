@@ -1,8 +1,3 @@
-{{--
-    Dialog admin (Figma: "Dialog / Jadikan member" 154:4341, "Dialog / Nonaktifkan akun" 155:4602).
-    Buka dengan $dispatch('open-dialog', 'nama'); tutup dengan Esc, klik scrim, atau $dispatch('close-dialog').
-    :show="true" membuka dialog saat halaman dimuat (misalnya setelah validasi gagal).
---}}
 @props(['name', 'title', 'show' => false])
 
 <div

@@ -11,12 +11,6 @@ use App\Services\SeatStatus;
 use Database\Seeders\CafeHourSeeder;
 use Database\Seeders\SeatSeeder;
 
-/*
-| Wizard reservasi Daily café (Arya, feat/daily-cafe): hari + jam mulai + durasi 1–4 jam dalam jam buka, kursi T1–T5,
-| data tamu, langsung confirmed tanpa hold dan tanpa bayar, lalu Session Pass, Cek Reservasi dan pembatalan.
-| Jam buka dari CafeHourSeeder: Senin–Jumat 08:00–19:00, Sabtu–Minggu 17:00–20:00.
-*/
-
 beforeEach(function () {
     $this->seed([SeatSeeder::class, CafeHourSeeder::class]);
     $this->travelTo('2026-12-10 08:00:00'); // Kamis

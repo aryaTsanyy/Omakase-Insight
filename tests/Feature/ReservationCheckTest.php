@@ -7,11 +7,6 @@ use App\Models\Seat;
 use App\Services\SeatStatus;
 use Database\Seeders\SeatSeeder;
 
-/*
-| Cek Reservasi + pembatalan oleh tamu (Arya, feat/cek-reservasi): kode + nomor WhatsApp, akses lewat ReservationAccess,
-| batas percobaan per IP, batal paling lambat 1 jam sebelum sesi.
-*/
-
 beforeEach(function () {
     $this->seed(SeatSeeder::class);
     $this->travelTo('2026-12-10 08:00:00');

@@ -2,18 +2,12 @@
 
 namespace App\Http\Resources;
 
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin User */
 class MemberResource extends JsonResource
 {
-    /**
-     * Only public data: no name, email, WhatsApp number, password state or reservation codes (PRD: API publik).
-     *
-     * @return array<string, mixed>
-     */
+    // Tanpa data pribadi, karena API ini publik.
     public function toArray(Request $request): array
     {
         return [

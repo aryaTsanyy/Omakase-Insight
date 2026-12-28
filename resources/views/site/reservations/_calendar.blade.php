@@ -1,9 +1,4 @@
-{{--
-    Kalender "Pick a day" langkah 01 (Figma: Calendar, klik hari = CHANGE_TO di tempat). Hari yang bisa dipilih
-    diganti tanpa memuat halaman lewat pickDate() milik panel (Alpine); href tetap ada sebagai cadangan tanpa JS.
-    Ganti bulan tetap memuat ulang (data bulan lain belum ada di halaman).
-    Variabel: $month, $route (route langkah 01 panel ini), $dates (tanggal yang bisa dipilih), $selectedDate, $caption.
---}}
+{{-- Kalender "Pick a day" langkah 01 --}}
 @use('Illuminate\Support\Carbon')
 @php
     $weeks = collect(Carbon::parse($month)->startOfWeek(Carbon::SUNDAY)->daysUntil($month->copy()->endOfMonth()->endOfWeek(Carbon::SATURDAY)))->chunk(7);
@@ -39,7 +34,6 @@
                     @php $key = $day->toDateString(); @endphp
                     <div class="flex h-10 flex-1 items-center justify-center sm:h-12">
                         @if (! $day->isSameMonth($month))
-                            {{-- hari di luar bulan ini dikosongkan --}}
                         @elseif ($dates->contains($key))
                             <a
                                 href="{{ route($route, ['date' => $key]) }}"

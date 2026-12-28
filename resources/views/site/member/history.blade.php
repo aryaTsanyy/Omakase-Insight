@@ -1,4 +1,4 @@
-{{-- Riwayat kunjungan member (Figma: 232:1998). Variabel: $reservations (paginator), $service (filter aktif atau null). --}}
+{{-- Riwayat kunjungan member --}}
 @use('App\Models\Reservation')
 
 <x-site-layout title="Riwayat kunjungan" :wizard="true">

@@ -6,18 +6,12 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/**
- * The 6 digit "Lupa PIN" code for the admin. With MAIL_MAILER=log the mail lands in storage/logs/laravel.log.
- */
 class PinResetCodeNotification extends Notification
 {
     use Queueable;
 
     public function __construct(public string $code, public int $minutes) {}
 
-    /**
-     * @return array<int, string>
-     */
     public function via(object $notifiable): array
     {
         return ['mail'];

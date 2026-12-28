@@ -1,9 +1,4 @@
-{{--
-    Tambah reservasi oleh admin (walk-in / telepon). Figma hanya punya tombol "Tambah reservasi" di Daftar Reservasi
-    (96:1714), jadi form ini mengikuti gaya form dan drawer admin yang sudah ada.
-    Kursi Omakase: status per sesi dari server ($sessions). Kursi Daily café: dicek langsung ke api.seats.cafe saat
-    tanggal/jam/durasi berubah. Server tetap mengecek ulang kursi di dalam transaksi saat disimpan.
---}}
+{{-- Tambah reservasi oleh admin (walk-in / telepon) --}}
 @use('App\Models\Reservation')
 @php
     $field = 'w-full rounded-xl border border-espresso/60 bg-sunken px-[14px] py-[10px] text-sm text-ink placeholder:text-ink-secondary focus:border-espresso focus:ring-espresso/30';

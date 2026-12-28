@@ -17,27 +17,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
-/**
- * Daily café wizard for guests and members (Figma "Non-member / 01 Visit & Schedule (Daily café)", "v2 / Take a Seat /
- * Daily café", "v2 / Your Details / Daily café", "Shared / 05 Session Pass (Daily café)"):
- * 01 day + start time + 1–4 hours → 02 table seats T1–T5 → 03 guest data → Session Pass.
- *
- * PRD: no payment, no hold, no PAID label. Nothing is saved until "Konfirmasi reservasi"; the visit and seats travel
- * in the query string, and the reservation is created confirmed with payment_status pay_at_venue.
- */
+// Daily café tanpa DP dan tanpa hold. Reservasi baru disimpan di langkah terakhir.
 class CafeReservationController extends Controller
 {
-    /**
-     * Step 01: the shared Visit & Schedule page with the Daily café panel active (day, start time, 1–4 hours).
-     */
     public function create(Request $request, VisitSchedule $schedule): View
     {
         return view('site.reservations.create', $schedule->page($request, VisitSchedule::CAFE));
     }
 
-    /**
-     * Step 02: table seats T1–T5 for the whole visit, on the 3D room map (polling /api/cafe/seats).
-     */
     public function seats(CafeVisitRequest $request, SeatStatus $seatStatus): View
     {
         $startsAt = $request->visitStartsAt();
@@ -50,28 +37,21 @@ class CafeReservationController extends Controller
         ]);
     }
 
-    /**
-     * Step 03: guest data, pre-filled for a logged-in member. The seats are not held: they are checked again on submit.
-     */
     public function guest(CafeSeatsRequest $request): View
     {
-        $user = $request->user();
-        $memberGuest = $user && ! $user->isAdmin() ? $user->guest : null;
+        $member = $request->user()?->isAdmin() ? null : $request->user();
 
         return view('site.reservations.cafe-guest', [
             'visit' => $request->visitQuery(),
             'startsAt' => $request->visitStartsAt(),
             'endsAt' => $request->visitEndsAt(),
             'seatCodes' => $request->seatCodes(),
-            'prefill' => $memberGuest ?? ($user && ! $user->isAdmin() ? $user : null),
-            'isMember' => $memberGuest !== null,
+            'prefill' => $member?->guest ?? $member,
+            'isMember' => $member?->guest !== null,
         ]);
     }
 
-    /**
-     * "Konfirmasi reservasi": lock the seat rows, compute their status again for the whole visit, and save the
-     * reservation as confirmed. Two guests submitting at the same moment can never get the same seat and hour.
-     */
+    // Baris kursi dikunci lalu dicek ulang, supaya dua pemesan tidak mendapat kursi yang sama.
     public function store(StoreCafeReservationRequest $request, SeatStatus $seatStatus): RedirectResponse
     {
         $data = $request->validated();

@@ -2,19 +2,10 @@
 
 namespace Database\Factories;
 
-use App\Models\OmakaseSession;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
-/**
- * @extends Factory<OmakaseSession>
- */
 class OmakaseSessionFactory extends Factory
 {
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
         return [

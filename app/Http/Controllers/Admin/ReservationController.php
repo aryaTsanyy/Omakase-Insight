@@ -15,33 +15,19 @@ use App\Models\Seat;
 use App\Services\SeatStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
-/**
- * Admin reservations (Figma page "Admin": Daftar Reservasi 96:1549, Detail Reservasi 120:2083).
- * Guests book in the wizard; the admin reads, marks paid, records attendance, cancels, and adds walk-in or phone
- * reservations ("Tambah reservasi", no Figma frame: it follows the admin form style).
- */
 class ReservationController extends Controller
 {
-    /** Rows per page (the Figma panel fits 7). */
     public const PER_PAGE = 7;
 
-    /**
-     * List with filter chips, an 8-day range and optional search.
-     */
     public function index(ReservationIndexRequest $request): View
     {
         return view('admin.reservations.index', $this->listData($request) + ['selected' => null]);
     }
 
-    /**
-     * "Tambah reservasi": the form, with the bar seats of each upcoming Omakase session (a started session stays
-     * open until it ends, for walk-ins). Daily café seats are checked live against /api/cafe/seats.
-     */
     public function create(SeatStatus $seatStatus): View
     {
         $now = now();
@@ -53,9 +39,7 @@ class ReservationController extends Controller
             ->orderBy('date')
             ->orderBy('start_time')
             ->get()
-            ->filter(fn (OmakaseSession $session): bool => Carbon::parse($session->date->toDateString().' '.$session->start_time)
-                ->addMinutes($session->duration_minutes)
-                ->isFuture())
+            ->filter(fn (OmakaseSession $session): bool => $session->endsAt()->isFuture())
             ->take(12)
             ->map(fn (OmakaseSession $session): array => [
                 'id' => $session->id,
@@ -74,10 +58,7 @@ class ReservationController extends Controller
         ]);
     }
 
-    /**
-     * Save a walk-in or phone reservation as confirmed. The seat rows are locked and their status computed again,
-     * so the admin and a guest in the wizard can never get the same seat.
-     */
+    // Baris kursi dikunci lalu dicek ulang, supaya dua pemesan tidak mendapat kursi yang sama.
     public function store(StoreReservationRequest $request, SeatStatus $seatStatus): RedirectResponse
     {
         $data = $request->validated();
@@ -143,9 +124,6 @@ class ReservationController extends Controller
             ->with('success', 'Reservasi '.$reservation->code.' untuk '.$reservation->guest->name.' tersimpan dan terkonfirmasi.');
     }
 
-    /**
-     * Same list with the detail drawer of one reservation open.
-     */
     public function show(ReservationIndexRequest $request, Reservation $reservation): View
     {
         $reservation->expireIfLapsed();
@@ -154,9 +132,6 @@ class ReservationController extends Controller
         return view('admin.reservations.index', $this->listData($request) + ['selected' => $reservation]);
     }
 
-    /**
-     * "Simpan perubahan": attendance from the segmented control.
-     */
     public function update(UpdateReservationRequest $request, Reservation $reservation): RedirectResponse
     {
         $reservation->setAttendance($request->validated('attendance'));
@@ -164,9 +139,6 @@ class ReservationController extends Controller
         return $this->backToDetail($reservation, 'Kehadiran '.$reservation->guest?->name.' disimpan: '.Reservation::ATTENDANCE_LABELS[$reservation->attendance].'.');
     }
 
-    /**
-     * "Tandai lunas di tempat".
-     */
     public function settle(SettleReservationRequest $request, Reservation $reservation): RedirectResponse
     {
         $reservation->markPaidOnSite();
@@ -174,9 +146,6 @@ class ReservationController extends Controller
         return $this->backToDetail($reservation, 'Reservasi '.$reservation->code.' ditandai lunas.');
     }
 
-    /**
-     * "Batalkan reservasi": the seats are released at once; a paid DP is refunded manually via WhatsApp.
-     */
     public function cancel(CancelReservationRequest $request, Reservation $reservation): RedirectResponse
     {
         $refund = $reservation->paidAmount();
@@ -184,17 +153,12 @@ class ReservationController extends Controller
 
         $message = 'Reservasi '.$reservation->code.' dibatalkan dan kursinya dilepas.';
         if ($refund > 0) {
-            $message .= ' Kembalikan Rp '.number_format($refund, 0, ',', '.').' ke tamu lewat WhatsApp (refund manual).';
+            $message .= ' Kembalikan '.Reservation::rupiah($refund).' ke tamu lewat WhatsApp (refund manual).';
         }
 
         return $this->backToDetail($reservation, $message);
     }
 
-    /**
-     * Rows, range and counts for the list view.
-     *
-     * @return array<string, mixed>
-     */
     private function listData(ReservationIndexRequest $request): array
     {
         $filter = $request->filter();
@@ -206,7 +170,7 @@ class ReservationController extends Controller
             ->with(['guest', 'seats'])
             ->when($search, fn (Builder $query) => $this->search($query, $search))
             ->unless($search, fn (Builder $query) => $query->whereBetween('date', [$from->toDateString(), $to->toDateString()]))
-            // Lapsed holds never became a reservation, so they are left out.
+            // Hold yang sudah habis waktunya tidak ditampilkan.
             ->where(fn (Builder $query) => $query
                 ->whereIn('status', [Reservation::STATUS_CONFIRMED, Reservation::STATUS_CANCELLED])
                 ->orWhere(fn (Builder $query) => $query->where('status', Reservation::STATUS_HOLD)->where('hold_expires_at', '>', now())))
@@ -230,30 +194,17 @@ class ReservationController extends Controller
         ];
     }
 
-    /**
-     * Search by reservation code, guest name or WhatsApp number (any date).
-     *
-     * @param  Builder<Reservation>  $query
-     */
     private function search(Builder $query, string $search): void
     {
         $digits = Guest::normalizePhone($search);
 
-        $query->where(function (Builder $query) use ($search, $digits): void {
-            $query->where('code', 'like', '%'.strtoupper($search).'%')
-                ->orWhereHas('guest', function (Builder $guest) use ($search, $digits): void {
-                    $guest->where('name', 'like', '%'.$search.'%');
-
-                    if (strlen($digits) >= 4) {
-                        $guest->orWhere('phone', 'like', '%'.$digits.'%');
-                    }
-                });
-        });
+        $query->where(fn (Builder $query) => $query
+            ->whereLike('code', '%'.strtoupper($search).'%')
+            ->orWhereHas('guest', fn (Builder $guest) => $guest
+                ->whereLike('name', "%{$search}%")
+                ->when(strlen($digits) >= 4, fn (Builder $guest) => $guest->orWhereLike('phone', "%{$digits}%"))));
     }
 
-    /**
-     * Back to the drawer of this reservation, keeping the list filter the admin came from.
-     */
     private function backToDetail(Reservation $reservation, string $message): RedirectResponse
     {
         $keep = array_filter(request()->only(['filter', 'from', 'q', 'page']), 'filled');

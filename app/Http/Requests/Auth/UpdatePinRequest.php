@@ -2,29 +2,17 @@
 
 namespace App\Http\Requests\Auth;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Validator;
 
-/**
- * "Ganti PIN" admin: the current PIN, then the new 6 digit PIN twice. The PIN is stored hashed (User casts).
- */
 class UpdatePinRequest extends FormRequest
 {
-    /**
-     * Only a logged in admin who already passed the PIN (route middleware auth + admin + pin).
-     */
     public function authorize(): bool
     {
         return (bool) $this->user()?->isAdmin();
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -33,11 +21,6 @@ class UpdatePinRequest extends FormRequest
         ];
     }
 
-    /**
-     * The current PIN must match the stored one.
-     *
-     * @return array<int, callable>
-     */
     public function after(): array
     {
         return [
@@ -53,11 +36,6 @@ class UpdatePinRequest extends FormRequest
         ];
     }
 
-    /**
-     * Indonesian error messages.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

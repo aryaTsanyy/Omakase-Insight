@@ -6,10 +6,7 @@ use App\Models\Reservation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/**
- * "Batalkan reservasi" by the admin. Unlike the guest (max 1 hour before the session), the admin may cancel any time,
- * except after the guest checked in.
- */
+// Admin boleh membatalkan kapan saja, kecuali tamu sudah check-in.
 class CancelReservationRequest extends FormRequest
 {
     public function authorize(): bool
@@ -17,9 +14,6 @@ class CancelReservationRequest extends FormRequest
         return true;
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function rules(): array
     {
         return [
@@ -27,14 +21,10 @@ class CancelReservationRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<int, callable>
-     */
     public function after(): array
     {
         return [
             function (Validator $validator): void {
-                /** @var Reservation $reservation */
                 $reservation = $this->route('reservation');
 
                 if ($reservation->status === Reservation::STATUS_CANCELLED) {
@@ -48,9 +38,6 @@ class CancelReservationRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

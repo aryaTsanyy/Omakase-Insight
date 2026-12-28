@@ -4,36 +4,20 @@ namespace App\Http\Requests;
 
 use App\Models\Guest;
 use App\Models\Reservation;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Cek Reservasi: reservation code (OI-MMDD-NN) plus the WhatsApp number used when booking. Both must match.
- * Failed lookups are rate limited per IP, so codes and numbers cannot be guessed in bulk.
- */
 class CheckReservationRequest extends FormRequest
 {
-    /**
-     * Failed lookups allowed per IP: [attempts, decay seconds]. A short window against bursts, a long one against
-     * slow guessing.
-     *
-     * @var list<array{0: int, 1: int}>
-     */
+    // [jumlah percobaan, detik] per IP.
     public const LIMITS = [[5, 60], [20, 3600]];
 
-    /**
-     * Anyone may look up a reservation; the code + number pair is the proof.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Accept "#oi-1128-07" and "+62 812-3456 7890" as typed: strip "#", spaces and dashes, uppercase the code.
-     */
     protected function prepareForValidation(): void
     {
         $this->merge([
@@ -42,24 +26,14 @@ class CheckReservationRequest extends FormRequest
         ]);
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
             'code' => ['required', 'string', 'regex:/^OI-\d{4}-\d{2}$/'],
-            'phone' => ['required', 'string', 'regex:/^(\+62|0)8\d{8,11}$/'],
+            'phone' => ['required', 'string', Guest::PHONE_RULE],
         ];
     }
 
-    /**
-     * Indonesian error messages.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [
@@ -70,13 +44,7 @@ class CheckReservationRequest extends FormRequest
         ];
     }
 
-    /**
-     * Find the confirmed or cancelled reservation with this code whose guest has this WhatsApp number.
-     * "Not found" never says which of the two was wrong. Successful lookups do not reset the counter, so a valid
-     * pair cannot be used to keep guessing.
-     *
-     * @throws ValidationException
-     */
+    // Pesan gagal tidak menyebut mana yang salah, supaya kode dan nomor tidak bisa ditebak.
     public function reservation(): Reservation
     {
         $this->ensureIsNotRateLimited();
@@ -100,11 +68,6 @@ class CheckReservationRequest extends FormRequest
         return $reservation;
     }
 
-    /**
-     * Stop when this IP used up one of its windows.
-     *
-     * @throws ValidationException
-     */
     private function ensureIsNotRateLimited(): void
     {
         foreach (self::LIMITS as [$maxAttempts, $decaySeconds]) {
@@ -120,9 +83,6 @@ class CheckReservationRequest extends FormRequest
         }
     }
 
-    /**
-     * Rate limiter key for one window.
-     */
     private function throttleKey(int $decaySeconds): string
     {
         return 'reservation-check|'.$decaySeconds.'|'.$this->ip();

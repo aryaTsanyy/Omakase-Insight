@@ -5,11 +5,6 @@ use App\Models\Reservation;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
-/*
-| Rekap omzet admin (Arya, feat/admin-rekap-pin): uang dari reservasi Omakase terkonfirmasi menurut tanggal kunjungan,
-| Daily café dihitung terpisah, filter Minggu ini / Bulan ini / 3 bulan / rentang sendiri, dan Unduh rekap (CSV).
-*/
-
 beforeEach(function () {
     $this->travelTo('2026-12-10 09:00:00'); // Kamis; Minggu ini = 7–13 Des
     $this->admin = User::factory()->admin()->create();

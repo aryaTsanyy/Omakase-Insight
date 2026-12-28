@@ -1,8 +1,4 @@
-{{--
-    Form 6 digit dengan titik + keypad (bisa juga diketik dari keyboard), terkirim sendiri setelah digit ke-6.
-    Props: action, method (POST/PUT), fields (nama input berurutan; dua field = isi lalu ulangi), label (untuk pembaca
-    layar), dan hints (teks kecil tiap langkah). Pesan validasi server diambil dari $errors field-field itu.
---}}
+{{-- Form 6 digit, terkirim sendiri setelah digit ke-6 --}}
 @props(['action', 'method' => 'POST', 'fields', 'label', 'hints' => []])
 
 @php

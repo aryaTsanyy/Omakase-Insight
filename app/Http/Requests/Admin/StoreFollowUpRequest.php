@@ -3,26 +3,16 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Reservation;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/**
- * "Tandai sudah dihubungi" on an unpaid invoice: the WhatsApp message that was sent.
- */
 class StoreFollowUpRequest extends FormRequest
 {
-    /**
-     * The routes already require auth + admin + pin.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -30,11 +20,6 @@ class StoreFollowUpRequest extends FormRequest
         ];
     }
 
-    /**
-     * Only an invoice that is still open can be followed up.
-     *
-     * @return array<int, callable>
-     */
     public function after(): array
     {
         return [
@@ -46,9 +31,6 @@ class StoreFollowUpRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

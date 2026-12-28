@@ -1,9 +1,6 @@
-{{--
-    Daftar Reservasi admin (Figma: "Admin / Daftar Reservasi" 96:1549, empty state 157:4647).
-    Klik baris membuka drawer Detail Reservasi (120:2083) lewat route admin.reservations.show; $selected = reservasi yang dibuka.
---}}
+{{-- Daftar Reservasi admin --}}
 @php
-    $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
+    $rupiah = \App\Models\Reservation::rupiah(...);
     $range = $from->locale('id')->translatedFormat('D j')
         .($from->month === $to->month ? '' : ' '.$from->locale('id')->translatedFormat('M'))
         .' – '.$to->locale('id')->translatedFormat('D j M');
@@ -11,7 +8,6 @@
 @endphp
 
 <x-admin-layout group="operasional" :page="$selected ? 'Detail reservasi' : 'Reservasi'" title="Reservasi">
-    {{-- Filter chips --}}
     <nav class="flex flex-wrap gap-2" aria-label="Filter pembayaran">
         @foreach ($filters as $key => $label)
             <a
@@ -54,7 +50,6 @@
         @endif
 
         @if ($reservations->isEmpty())
-            {{-- Empty state --}}
             <div class="flex flex-1 flex-col items-center justify-center gap-2 rounded-[14px] bg-sunken/60 px-6 py-16 text-center">
                 <p class="font-display text-title font-medium text-ink">Belum ada reservasi</p>
                 <p class="max-w-[420px] text-sm text-ink-secondary">

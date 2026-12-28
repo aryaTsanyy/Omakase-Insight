@@ -10,10 +10,6 @@ use App\Models\User;
 use Database\Seeders\SeatSeeder;
 use Illuminate\Support\Carbon;
 
-/*
-| Dashboard admin lengkap (Arya, feat/admin-dashboard): ringkasan hari ini, reservasi terdekat, aktivitas, dari database.
-*/
-
 beforeEach(function () {
     $this->seed(SeatSeeder::class);
     $this->travelTo(Carbon::parse('2026-12-12 09:00')); // Sabtu

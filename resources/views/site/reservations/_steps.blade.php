@@ -1,11 +1,10 @@
-{{-- Langkah wizard (Figma: Stepper, Flow=Omakase/Daily café, Device=Desktop/Mobile). Variabel: $current, $flow ('omakase' default, 'cafe' = 3 langkah tanpa Payment). --}}
+{{-- Langkah wizard --}}
 @php
     $steps = ($flow ?? 'omakase') === 'cafe'
         ? [1 => 'Visit & schedule', 2 => 'Take a seat', 3 => 'Your details']
         : [1 => 'Visit & schedule', 2 => 'Take a seat', 3 => 'Guest form', 4 => 'Payment'];
 @endphp
 <div class="flex justify-center">
-    {{-- Desktop --}}
     <ol class="hidden items-center gap-6 rounded-full border border-line bg-sunken px-6 py-3 md:flex" aria-label="Langkah reservasi">
         @foreach ($steps as $number => $label)
             <li class="flex items-center gap-6">
@@ -25,7 +24,6 @@
         @endforeach
     </ol>
 
-    {{-- Mobile: progress ringkas --}}
     <div class="w-full md:hidden">
         <div class="flex items-center justify-between text-label font-medium uppercase">
             <span class="text-ink">{{ sprintf('%02d', $current) }} · {{ $steps[$current] }}</span>

@@ -1,10 +1,4 @@
-{{--
-    Wizard 01 · Visit & Schedule, satu halaman untuk Omakase dan Daily café (Figma: kartu "Choose your visit"
-    NAVIGATE_TO frame lain dengan transisi Dissolve 250 ms ease-out). Kedua panel dirender sekaligus; switchTo()
-    menukar panel di tempat (crossfade), mengganti URL ke /reservations atau /reservations/cafe lewat history.pushState
-    agar tautan tetap bisa dibagikan, dan tombol Back browser mengembalikan panel sebelumnya.
-    Variabel dari VisitSchedule::page(): $type ('omakase'|'cafe'), $omakase, $cafe.
---}}
+{{-- Wizard 01 · Visit & Schedule, satu halaman untuk Omakase dan Daily café --}}
 @php
     $appName = config('app.name', 'Omakase Insight');
     $titles = ['omakase' => 'Reservasi Omakase', 'cafe' => 'Reservasi Daily café'];

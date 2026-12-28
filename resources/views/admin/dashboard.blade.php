@@ -1,12 +1,7 @@
-{{--
-    Dashboard admin (Figma: "Admin / 01b Dashboard (Room Map)" 94:1399). Semua angka dibaca dari database lewat
-    App\Services\AdminDashboard saat halaman dibuka; Room Map 3D memperbarui dirinya tiap 5 detik dari admin.seats.status.
-    Chip mode (Figma 01b/01g/01h/01i) hanya mengganti label kursi dan legenda di browser (data `modes` dari API),
-    tanpa pindah halaman. Pill Pengingat mengikuti Figma 01f (172:6171).
---}}
+{{-- Dashboard admin --}}
 @use('App\Models\Reservation')
 @php
-    $rupiah = fn(int $amount): string => 'Rp ' . number_format($amount, 0, ',', '.');
+    $rupiah = Reservation::rupiah(...);
     $short = fn(int $amount): string => $amount >= 1000
         ? rtrim(rtrim(number_format($amount / 1000, 1, ',', '.'), '0'), ',') . 'rb'
         : (string) $amount;
@@ -38,7 +33,7 @@
 @endphp
 
 <x-admin-layout group="dashboard" page="Room Map" title="Dashboard">
-    {{-- Pill Pengingat (Figma 01f): klik membuka panel; "Nanti" hanya menyembunyikan sampai halaman dimuat ulang. --}}
+    {{-- Pengingat --}}
     <x-slot:actions>
         <div class="relative" x-data="{ open: false, hidden: [] }" @click.outside="open = false" @keydown.escape.window="open = false">
             <button type="button" @click="open = ! open" :aria-expanded="open.toString()" aria-controls="reminder-panel"

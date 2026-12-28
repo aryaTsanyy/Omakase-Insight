@@ -2,12 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * "Lupa PIN": the new PIN twice, after the email code was accepted (checked in AdminPinResetController).
- */
 class ResetPinRequest extends FormRequest
 {
     public function authorize(): bool
@@ -15,9 +11,6 @@ class ResetPinRequest extends FormRequest
         return (bool) $this->user()?->isAdmin();
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -25,9 +18,6 @@ class ResetPinRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

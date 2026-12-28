@@ -3,62 +3,35 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Guest;
-use App\Models\User;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-/**
- * "Ubah data member" in Kelola Membership: name, email, WhatsApp number and tier (free text, PRD).
- */
 class MemberRequest extends FormRequest
 {
-    /**
-     * Middleware admin + pin already guard the route.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Strip spaces and dashes from the WhatsApp number before the format check.
-     */
     protected function prepareForValidation(): void
     {
-        if ($this->filled('phone')) {
-            $this->merge(['phone' => preg_replace('/[\s\-().]/', '', (string) $this->input('phone'))]);
-        }
-
-        if ($this->filled('email')) {
-            $this->merge(['email' => mb_strtolower(trim((string) $this->input('email')))]);
-        }
+        $this->whenFilled('phone', fn ($phone) => $this->merge(['phone' => preg_replace('/[\s\-().]/', '', (string) $phone)]));
+        $this->whenFilled('email', fn ($email) => $this->merge(['email' => mb_strtolower(trim((string) $email))]));
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
-        /** @var User $member */
         $member = $this->route('member');
 
         return [
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($member->getKey())],
-            'phone' => ['required', 'string', 'regex:/^(\+62|0)8\d{8,11}$/'],
+            'phone' => ['required', 'string', Guest::PHONE_RULE],
             'tier' => ['nullable', 'string', 'max:30'],
         ];
     }
 
-    /**
-     * The WhatsApp number cannot belong to another guest (one number = one guest).
-     *
-     * @return array<int, callable>
-     */
     public function after(): array
     {
         return [
@@ -67,7 +40,6 @@ class MemberRequest extends FormRequest
                     return;
                 }
 
-                /** @var User $member */
                 $member = $this->route('member');
 
                 $taken = Guest::where('phone', Guest::normalizePhone($this->input('phone')))
@@ -81,11 +53,6 @@ class MemberRequest extends FormRequest
         ];
     }
 
-    /**
-     * Indonesian error messages.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [
@@ -101,11 +68,6 @@ class MemberRequest extends FormRequest
         ];
     }
 
-    /**
-     * Validated values ready for User::update(), the phone stored as 628….
-     *
-     * @return array{name: string, email: string, phone: string, tier: ?string}
-     */
     public function memberData(): array
     {
         return [

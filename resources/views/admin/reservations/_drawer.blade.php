@@ -1,10 +1,7 @@
-{{--
-    Drawer Detail Reservasi (Figma: "Admin / Detail Reservasi" 120:2083, nomor WA tidak valid 157:5436).
-    Variabel: $reservation (dengan guest, seats), $keep (query daftar yang dipertahankan).
---}}
+{{-- Drawer Detail Reservasi --}}
 @use('App\Models\Reservation')
 @php
-    $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
+    $rupiah = Reservation::rupiah(...);
     [$statusLabel, $tone] = $reservation->adminStatus();
     $isOmakase = $reservation->service_type === Reservation::SERVICE_OMAKASE;
     $isConfirmed = $reservation->status === Reservation::STATUS_CONFIRMED;
@@ -13,13 +10,12 @@
     $whatsApp = $reservation->whatsAppUrl();
     $phone = \App\Models\Guest::normalizePhone($reservation->guest?->phone);
     $phoneLabel = $phone ? '+62 '.implode('-', array_filter([substr($phone, 2, 3), substr($phone, 5, 4), substr($phone, 9)])) : '—';
-    $minutes = $reservation->startsAt()->diffInMinutes(\Illuminate\Support\Carbon::parse($reservation->date->toDateString().' '.$reservation->end_time));
+    $minutes = $reservation->startsAt()->diffInMinutes($reservation->endsAt());
     $duration = ! $isOmakase && $minutes % 60 === 0 ? ($minutes / 60).' jam' : $minutes.' menit';
     $closeUrl = route('admin.reservations.index', $keep);
     $query = $keep ? '?'.http_build_query($keep) : '';
 @endphp
 
-{{-- Scrim: klik di luar drawer menutup detail --}}
 <a href="{{ $closeUrl }}" class="fixed inset-0 z-[45] bg-[rgba(43,36,31,0.18)]" aria-label="Tutup detail reservasi" tabindex="-1"></a>
 
 <aside
@@ -31,7 +27,6 @@
     @keydown.escape.window="window.location = @js($closeUrl)"
 >
     <div class="flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto p-5 pb-3">
-        {{-- Header --}}
         <div class="flex items-start justify-between gap-4">
             <div>
                 <h2 id="reservation-title" class="font-display text-title font-medium text-ink">{{ $reservation->guest?->name ?? 'Tamu belum mengisi data' }}</h2>
@@ -58,7 +53,6 @@
             </div>
         @endif
 
-        {{-- Kontak tamu --}}
         <div class="flex flex-col gap-[10px] rounded-[14px] border border-line bg-sunken px-[14px] py-3">
             <p class="text-caption uppercase text-ink-secondary">Kontak tamu</p>
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -78,7 +72,6 @@
             @endif
         </div>
 
-        {{-- Detail sesi --}}
         <div class="flex flex-col gap-1.5">
             <p class="text-caption uppercase text-ink-secondary">Detail sesi</p>
             @foreach ([
@@ -97,7 +90,6 @@
             @endif
         </div>
 
-        {{-- Pembayaran --}}
         <div class="flex flex-col gap-1.5">
             <p class="text-caption uppercase text-ink-secondary">Pembayaran</p>
             @if ($isOmakase)
@@ -120,7 +112,6 @@
             @endif
         </div>
 
-        {{-- Kehadiran --}}
         @if ($isConfirmed)
             <form id="attendance-form" method="POST" action="{{ route('admin.reservations.update', $reservation->code).$query }}" class="flex flex-col gap-1.5">
                 @csrf
@@ -145,7 +136,6 @@
         @endif
     </div>
 
-    {{-- Footer --}}
     @if ($canCancel || $isConfirmed)
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
             @if ($canCancel)

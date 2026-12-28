@@ -6,10 +6,6 @@ use App\Notifications\PinResetCodeNotification;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 
-/*
-| Lupa PIN admin (Arya): kode 6 digit lewat email, lalu PIN baru.
-*/
-
 beforeEach(function () {
     Notification::fake();
     $this->admin = User::factory()->admin()->create(['email' => 'owner@omakase.test']);

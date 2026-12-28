@@ -2,38 +2,24 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/**
- * Tab and search of Kelola Membership (Figma "Admin / 13 Kelola Membership" 154:4643).
- * The page is a GET, so invalid input goes back to the plain list instead of the same URL (no redirect loop).
- */
 class MemberIndexRequest extends FormRequest
 {
-    /** Tabs: query value => label. */
     public const TABS = [
         'aktif' => 'Aktif',
         'nonaktif' => 'Dinonaktifkan',
     ];
 
-    /** @var string */
+    // Filter yang tidak valid kembali ke daftar awal, supaya tidak redirect berulang.
     protected $redirectRoute = 'admin.members.index';
 
-    /**
-     * Middleware admin + pin already guard the route.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -43,11 +29,6 @@ class MemberIndexRequest extends FormRequest
         ];
     }
 
-    /**
-     * Indonesian error messages.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [
@@ -65,14 +46,9 @@ class MemberIndexRequest extends FormRequest
 
     public function search(): ?string
     {
-        return filled($this->validated('q')) ? trim($this->validated('q')) : null;
+        return $this->validated('q');
     }
 
-    /**
-     * Query values to keep when moving between the list and a member's detail.
-     *
-     * @return array<string, mixed>
-     */
     public function keep(): array
     {
         return array_filter($this->safe()->only(['tab', 'q', 'page']), 'filled');

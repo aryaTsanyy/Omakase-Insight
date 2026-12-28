@@ -8,24 +8,12 @@ use Illuminate\View\Component;
 
 class AdminLayout extends Component
 {
-    /**
-     * Create the admin layout (Figma page "Admin": Admin Rail, Search/Breadcrumb/Profile pills, Nav Flyout).
-     *
-     * @param  string  $group  Active rail group: dashboard, operasional, data or membership.
-     * @param  string|null  $page  Active page label, shown in the breadcrumb and highlighted in the flyout.
-     * @param  string|null  $title  Browser tab title; defaults to the page label.
-     */
     public function __construct(
         public string $group = 'dashboard',
         public ?string $page = null,
         public ?string $title = null,
     ) {}
 
-    /**
-     * Navigation groups of the admin rail and the tiles inside each flyout.
-     *
-     * @return array<string, array{label: string, icon: string, route: string|null, items: list<array{label: string, icon: string, route: string|null, disabled?: bool}>}>
-     */
     public function navigation(): array
     {
         return [
@@ -69,25 +57,16 @@ class AdminLayout extends Component
         ];
     }
 
-    /**
-     * Resolve a named route, or "#" while that feature's route does not exist yet.
-     */
     public function linkTo(?string $routeName): string
     {
         return $routeName && Route::has($routeName) ? route($routeName) : '#';
     }
 
-    /**
-     * Build the inline style that feeds an icon file to the .icon-mask class.
-     */
     public function iconStyle(string $icon): string
     {
         return "--icon: url('".asset("images/icons/{$icon}.svg")."')";
     }
 
-    /**
-     * Initials for the profile avatar, e.g. "Owner Omakase" becomes "OO".
-     */
     public function initials(?string $name): string
     {
         return collect(preg_split('/\s+/', trim((string) $name)) ?: [])
@@ -97,9 +76,6 @@ class AdminLayout extends Component
             ->implode('');
     }
 
-    /**
-     * Get the view / contents that represent the component.
-     */
     public function render(): View
     {
         return view('components.admin-layout');

@@ -6,27 +6,12 @@ use App\Models\Reservation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-/**
- * Rekap omzet (Figma "Admin / 09 Rekap Omzet" 128:2949) for a date range, from confirmed reservations by visit date.
- * Money comes from Omakase only (Daily café has no DP and is paid at the venue, so it is counted separately).
- *
- * DP masuk = DP of every confirmed Omakase reservation; Sisa dibayar di tempat = the rest of the ones settled;
- * Belum lunas = the rest still owed; Total potensi = the three together.
- */
+// Omzet hanya dari Omakase. Daily café dibayar di tempat, jadi dihitung terpisah.
 class RevenueRecap
 {
-    /** Up to this many days the chart shows one bar per day, beyond it one bar per week. */
+    // Sampai 14 hari grafik per hari, lebih dari itu per minggu.
     public const DAILY_UP_TO_DAYS = 14;
 
-    /**
-     * @return array{
-     *     totals: array{dp: int, dp_guests: int, settled: int, settled_guests: int, unpaid: int, unpaid_guests: int, potential: int, seats: int},
-     *     buckets: Collection<int, array{label: string, range: string, dp: int, settled: int, unpaid: int}>,
-     *     sessions: Collection<int, array{starts_at: Carbon, seats: int, present: int, reservations: int, total: int, unpaid: int}>,
-     *     cafe: array{reservations: int, guests: int, present: int},
-     *     attendance: array{reservations: int, present: int, absent: int}
-     * }
-     */
     public function build(Carbon $from, Carbon $to): array
     {
         $reservations = Reservation::query()
@@ -78,12 +63,6 @@ class RevenueRecap
         ];
     }
 
-    /**
-     * One bar per day (short ranges) or per Monday–Sunday week clipped to the range.
-     *
-     * @param  Collection<int, Reservation>  $omakase
-     * @return Collection<int, array{label: string, range: string, dp: int, settled: int, unpaid: int}>
-     */
     private function buckets(Collection $omakase, Carbon $from, Carbon $to): Collection
     {
         $daily = $from->diffInDays($to) < self::DAILY_UP_TO_DAYS;
@@ -110,11 +89,8 @@ class RevenueRecap
         return $buckets;
     }
 
-    /**
-     * @param  Collection<int, Reservation>  $reservations
-     */
     private function remaining(Collection $reservations): int
     {
-        return (int) $reservations->sum(fn (Reservation $reservation): int => $reservation->remainingAmount());
+        return (int) $reservations->sum->remainingAmount();
     }
 }

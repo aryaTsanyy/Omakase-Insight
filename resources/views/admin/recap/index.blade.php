@@ -1,10 +1,6 @@
-{{--
-    Rekap omzet admin (Figma: "Admin / 09 Rekap Omzet" 128:2949). Angka dari reservasi terkonfirmasi menurut tanggal
-    kunjungan (App\Services\RevenueRecap). Tambahan dari Figma: rentang tanggal sendiri, kolom hadir per sesi, dan
-    ringkasan Daily café + kehadiran di catatan bawah.
---}}
+{{-- Rekap omzet admin --}}
 @php
-    $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
+    $rupiah = \App\Models\Reservation::rupiah(...);
     $period = $from->isSameMonth($to)
         ? $from->format('j').' – '.$to->locale('id')->translatedFormat('j F Y')
         : $from->locale('id')->translatedFormat('j M').' – '.$to->locale('id')->translatedFormat('j M Y');
@@ -19,7 +15,6 @@
 @endphp
 
 <x-admin-layout group="data" page="Rekap" title="Rekap omzet">
-    {{-- Chip rentang + rentang sendiri --}}
     <div class="flex flex-wrap items-center gap-2">
         <nav class="flex flex-wrap gap-2" aria-label="Rentang rekap">
             @foreach ($ranges as $key => $label)
@@ -55,7 +50,6 @@
             <a href="{{ route('admin.recap.export', $rangeQuery) }}" class="rounded-xl border border-espresso px-4 py-[10px] text-label font-medium text-ink transition hover:bg-sunken">Unduh rekap</a>
         </div>
 
-        {{-- Kartu angka --}}
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             @foreach ($stats as [$label, $amount, $hint])
                 <div class="rounded-[14px] border border-line bg-sunken/70 px-4 py-4">
@@ -67,7 +61,6 @@
         </div>
 
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-            {{-- Grafik omzet bertumpuk --}}
             <div class="rounded-[14px] border border-line p-4">
                 <p class="text-label font-medium text-ink">Omzet per {{ $from->diffInDays($to) < \App\Services\RevenueRecap::DAILY_UP_TO_DAYS ? 'hari' : 'minggu (tanggal awal minggu)' }}</p>
                 <div class="mt-4 overflow-x-auto">
@@ -96,7 +89,6 @@
                 </ul>
             </div>
 
-            {{-- Rincian per sesi --}}
             <div class="rounded-[14px] border border-line p-4">
                 <p class="text-label font-medium text-ink">Rincian per sesi · {{ $sessions->count() }} sesi</p>
                 @if ($sessions->isEmpty())

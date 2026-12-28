@@ -1,10 +1,6 @@
-{{--
-    Wizard 04 · Payment (Figma: "Shared / 04 Payment & Confirmation (v2)", node 200:1009). QRIS disimulasikan
-    (PRD bagian 5): "Saya sudah membayar" = bayar berhasil, "Simulasikan gagal" = bayar gagal.
-    Integrasi gateway asli menyusul setelah semua fitur selesai.
---}}
+{{-- Wizard 04 · Payment --}}
 @php
-    $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
+    $rupiah = \App\Models\Reservation::rupiah(...);
 
     // QR hiasan 21 × 21 modul (8 px) dari kode reservasi, dengan tiga penanda sudut seperti QR asli.
     $hash = '';
@@ -48,7 +44,6 @@
                 @enderror
 
                 <div class="flex flex-col gap-6 md:flex-row md:items-start">
-                    {{-- QRIS card --}}
                     <div class="flex w-full flex-col items-center gap-4 rounded-[40px] bg-inverse p-8 md:w-[340px] md:shrink-0">
                         <p class="text-overline font-bold uppercase text-ink-inverse">QRIS</p>
                         <div class="relative size-[220px] overflow-hidden rounded-2xl bg-page" aria-hidden="true">
@@ -66,7 +61,6 @@
                         <p class="flex items-center gap-2 text-sm text-ink-inverse"><span class="size-2 rounded-full bg-surface"></span>Menunggu pembayaran</p>
                     </div>
 
-                    {{-- How to pay --}}
                     <div class="flex min-w-0 flex-1 flex-col gap-6">
                         <p class="text-overline font-bold uppercase text-ink-secondary">Cara membayar</p>
                         @foreach ([

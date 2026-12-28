@@ -4,44 +4,26 @@ namespace App\Http\Requests;
 
 use App\Models\Guest;
 use App\Services\ReservationAccess;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/**
- * Wizard step "Guest Form": who the seats are for, plus the house rules checkbox.
- */
 class GuestDetailsRequest extends FormRequest
 {
-    /**
-     * Only the browser that holds the seats (or the member who owns the reservation) may fill it in.
-     */
     public function authorize(): bool
     {
         return ReservationAccess::allows($this, $this->route('reservation'));
     }
 
-    /**
-     * Remove spaces and dashes from the WhatsApp number before checking its format.
-     */
     protected function prepareForValidation(): void
     {
-        if ($this->filled('phone')) {
-            $this->merge(['phone' => preg_replace('/[\s\-().]/', '', (string) $this->input('phone'))]);
-        }
+        $this->whenFilled('phone', fn ($phone) => $this->merge(['phone' => preg_replace('/[\s\-().]/', '', (string) $phone)]));
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            // +62 or 08 at the start, 10–13 digits counted in the 08… form.
-            'phone' => ['required', 'string', 'regex:/^(\+62|0)8\d{8,11}$/'],
+            'phone' => ['required', 'string', Guest::PHONE_RULE],
             'email' => ['nullable', 'email', 'max:255'],
             'background' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -49,11 +31,6 @@ class GuestDetailsRequest extends FormRequest
         ];
     }
 
-    /**
-     * A member without guest data yet cannot take a WhatsApp number that already belongs to another member.
-     *
-     * @return array<int, callable>
-     */
     public function after(): array
     {
         return [
@@ -73,11 +50,6 @@ class GuestDetailsRequest extends FormRequest
         ];
     }
 
-    /**
-     * Indonesian error messages.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

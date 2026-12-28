@@ -1,4 +1,4 @@
-{{-- Status Badge admin (Figma: Status Badge 67:1086). tone: solid (Lunas), danger (Belum lunas), muted (Menunggu), success (Kode valid), outline, off. --}}
+{{-- Status Badge admin --}}
 @props(['tone' => 'muted'])
 <span {{ $attributes->class([
     'inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1 text-label font-medium',

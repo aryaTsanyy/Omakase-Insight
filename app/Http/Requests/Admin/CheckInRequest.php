@@ -3,13 +3,9 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Reservation;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/**
- * Check-in by click: "Tandai hadir & lunas" (settle=1) or "Hanya tandai hadir" (settle=0).
- */
 class CheckInRequest extends FormRequest
 {
     public function authorize(): bool
@@ -17,9 +13,6 @@ class CheckInRequest extends FormRequest
         return true;
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -27,16 +20,10 @@ class CheckInRequest extends FormRequest
         ];
     }
 
-    /**
-     * A guest checks in once, on the session day, with a confirmed reservation.
-     *
-     * @return array<int, callable>
-     */
     public function after(): array
     {
         return [
             function (Validator $validator): void {
-                /** @var Reservation $reservation */
                 $reservation = $this->route('reservation');
                 $reservation->expireIfLapsed();
 
@@ -56,9 +43,6 @@ class CheckInRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

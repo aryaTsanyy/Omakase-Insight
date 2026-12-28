@@ -1,3 +1,10 @@
+{{-- Ulasan saya (halaman member, Seyla): kunjungan hadir yang belum diulas, lalu ulasan yang sudah dikirim beserta statusnya. --}}
+@php
+    $statusLabel = [
+        'pending' => ['Menunggu persetujuan', 'bg-warning'],
+        'approved' => ['Tampil di website', 'bg-success'],
+        'hidden' => ['Disembunyikan', 'bg-ink-disabled'],
+    ];
 @endphp
 
 <x-site-layout title="Ulasan saya" :wizard="true">

@@ -1,9 +1,4 @@
-{{--
-    Wizard Daily café 02 · Take a seat (Figma: "v2 / Take a Seat / Daily café / Desktop", node 205:1219; mobile 206:1414).
-    Room Map 3D dipakai ulang dengan API /api/cafe/seats (T1–T5, polling tiap 5 detik); kursi bar tampil pudar.
-    Tidak ada hold: pilihan kursi dibawa ke langkah 03 lewat query string, server cek ulang saat konfirmasi.
-    Variabel: $visit (date, start, hours), $startsAt, $endsAt, $seats (SeatStatus::forCafe).
---}}
+{{-- Wizard Daily café 02 · Take a seat --}}
 @use('App\Models\Reservation')
 @use('App\Services\SeatStatus')
 @php
@@ -76,7 +71,6 @@
                     x-on:room-map-lost="$event.detail.codes.forEach(code => selected.includes(code) && toggle(code))"
                 />
 
-                {{-- Selected seats --}}
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex min-h-[37px] flex-wrap items-center gap-3">
                         <p class="text-overline font-bold uppercase text-ink-secondary">Kursi dipilih</p>
@@ -89,7 +83,6 @@
                 </div>
                 <p class="text-caption text-ink-secondary">Pilih atau batalkan kursi dengan mengklik peta. Daily café sampai {{ $max }} kursi per reservasi, tanpa DP.</p>
 
-                {{-- Footer --}}
                 <div class="flex items-center justify-between border-t border-line pt-6">
                     <a href="{{ route('site.reservations.cafe', $visit) }}" class="rounded-full px-6 py-3 text-sm text-ink transition hover:bg-sunken">Kembali</a>
                     <button type="submit" class="rounded-full bg-espresso px-6 py-3 text-sm text-ink-inverse transition hover:opacity-90 disabled:opacity-40" :disabled="selected.length === 0">Lanjut ke data diri</button>

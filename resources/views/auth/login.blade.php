@@ -1,8 +1,3 @@
-{{--
-    Masuk Member (Figma: "Login / Front" 10:496, "Login / Back" 13:1111, "Back Error" 10:532, "Akun dinonaktifkan"
-    232:2142). Kartu depan menawarkan masuk atau reservasi; "Saya sudah member" membuka form. Admin memakai form yang sama.
-    Setelah gagal login, halaman langsung menampilkan form beserta pesannya.
---}}
 @php
     $showForm = $errors->any() || session('status') || request()->boolean('form');
     $field = 'mt-2 block w-full rounded-xl px-4 py-3 text-base';
@@ -15,7 +10,6 @@
         <div class="w-full max-w-[440px] rounded-[32px] border border-line bg-surface p-6 shadow-[0_24px_48px_rgba(43,36,31,0.18)] sm:p-8">
             <x-site.logo />
 
-            {{-- Depan --}}
             <div x-show="! form" @if ($showForm) x-cloak @endif class="mt-6">
                 <p class="text-overline font-bold uppercase text-ink-secondary">Omakase membership</p>
                 <h1 class="mt-2 font-display text-h2 font-light text-ink">Selamat datang</h1>
@@ -25,7 +19,6 @@
                 <p class="mt-6 text-center text-caption text-ink-secondary">Tanpa akun pun bisa. Pilih waktu datangmu dan kami siapkan kursinya.</p>
             </div>
 
-            {{-- Belakang: form --}}
             <div x-show="form" @unless ($showForm) x-cloak @endunless class="mt-6">
                 <p class="text-overline font-bold uppercase text-ink-secondary">Member Pass</p>
                 <h1 class="mt-2 font-display text-h2 font-light text-ink">Masuk Member</h1>

@@ -2,15 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * "Cek kode" on the Check-in page (GET). The code is tidied first, so "#oi-1204-37 " also works.
- */
 class CheckInLookupRequest extends FormRequest
 {
-    /** @var string */
     protected $redirectRoute = 'admin.check-in.index';
 
     public function authorize(): bool
@@ -25,9 +20,6 @@ class CheckInLookupRequest extends FormRequest
         }
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -35,9 +27,6 @@ class CheckInLookupRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

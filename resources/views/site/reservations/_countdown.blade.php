@@ -1,8 +1,4 @@
-{{--
-    Banner tahan kursi (Figma: "Hold banner" di 03 Guest Form dan 04 Payment). Sisa detik dihitung server
-    (hold_expires_at - sekarang), jadi tidak bergantung pada jam laptop tamu.
-    Variabel: $reservation, $message, $dot (opsional, titik hijau di depan pesan).
---}}
+{{-- Banner tahan kursi --}}
 @php
     $secondsLeft = max(0, (int) now()->diffInSeconds($reservation->hold_expires_at, false));
     $dot = $dot ?? false;

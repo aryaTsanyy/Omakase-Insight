@@ -1,7 +1,4 @@
-/**
- * Gaya label dan panel kecil di atas peta. Ditulis di sini (bukan kelas Tailwind) karena Tailwind tidak memindai
- * folder resources/js, dan elemen-elemen ini dibuat oleh JavaScript.
- */
+// Tailwind tidak memindai resources/js, jadi gaya label peta ditulis di sini.
 const CSS = `
 .rm-root { position: relative; overflow: hidden; touch-action: pan-y; }
 .rm-root canvas { display: block; width: 100%; height: 100%; outline: none; }

@@ -2,18 +2,12 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
-/**
- * Filter of the admin reservation list (Figma: Daftar Reservasi): payment chip, start of the 8-day range, search text.
- * The page is a GET, so invalid input goes back to the plain list instead of the same URL (no redirect loop).
- */
 class ReservationIndexRequest extends FormRequest
 {
-    /** Filter chips: query value => label. */
     public const FILTERS = [
         'semua' => 'Semua',
         'belum-lunas' => 'Belum lunas',
@@ -21,22 +15,14 @@ class ReservationIndexRequest extends FormRequest
         'menunggu' => 'Menunggu',
     ];
 
-    /** @var string */
+    // Filter yang tidak valid kembali ke daftar awal, supaya tidak redirect berulang.
     protected $redirectRoute = 'admin.reservations.index';
 
-    /**
-     * Middleware admin + pin already guard the route.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -47,11 +33,6 @@ class ReservationIndexRequest extends FormRequest
         ];
     }
 
-    /**
-     * Indonesian error messages.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [
@@ -68,9 +49,6 @@ class ReservationIndexRequest extends FormRequest
         return $this->validated('filter') ?? 'semua';
     }
 
-    /**
-     * First day of the shown range; today when not given.
-     */
     public function from(): Carbon
     {
         return Carbon::parse($this->validated('from') ?? today())->startOfDay();
@@ -78,14 +56,9 @@ class ReservationIndexRequest extends FormRequest
 
     public function search(): ?string
     {
-        return filled($this->validated('q')) ? trim($this->validated('q')) : null;
+        return $this->validated('q');
     }
 
-    /**
-     * Query values to keep when moving between the list and a detail drawer.
-     *
-     * @return array<string, mixed>
-     */
     public function keep(): array
     {
         return array_filter($this->safe()->only(['filter', 'from', 'q', 'page']), 'filled');

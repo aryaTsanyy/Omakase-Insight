@@ -9,11 +9,6 @@ use App\Models\User;
 use App\Services\SeatStatus;
 use Database\Seeders\SeatSeeder;
 
-/*
-| Reservasi + Check-in admin (Arya, feat/reservasi): daftar dan filter, drawer detail, tandai lunas,
-| kehadiran, batal, check-in dengan klik, dan API GET /api/reservations/{kode}.
-*/
-
 beforeEach(function () {
     $this->seed(SeatSeeder::class);
 

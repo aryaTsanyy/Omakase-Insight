@@ -1,4 +1,4 @@
-{{-- Langkah kedua login admin (Figma: "Admin / 00 Login · PIN" 146:4158, "PIN salah" 146:4476) --}}
+{{-- Langkah kedua login admin --}}
 <x-pin-card title="PIN admin" heading="Masuk admin" text="Masukkan PIN 6 digit">
     <x-pin-form :action="route('admin.pin.store')" :fields="['pin']" label="PIN admin" />
 

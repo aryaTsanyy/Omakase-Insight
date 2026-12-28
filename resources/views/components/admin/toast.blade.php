@@ -1,4 +1,3 @@
-{{-- Toast admin (Figma: "Toast" 154:4639, dengan aksi 157:6279): pesan sukses session('success') di bawah tengah, hilang sendiri setelah 5 detik (8 detik kalau ada slot action, misalnya Urungkan). --}}
 @props(['action' => null])
 @if (session('success'))
     <div

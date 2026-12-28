@@ -1,8 +1,4 @@
-{{--
-    Dialog tengah layar dengan gaya admin (sudut membulat, latar redup krem, fade + scale halus).
-    Event sama seperti <x-modal> dan <x-slide-over>: $dispatch('open-modal', 'nama'), $dispatch('close-modal', 'nama'), $dispatch('close').
-    Isi slot sebaiknya kolom flex (header, isi yang bisa di-scroll, footer) agar dialog panjang tidak terpotong.
---}}
+{{-- Dialog tengah layar dengan gaya admin --}}
 @props([
     'name',
     'show' => false,

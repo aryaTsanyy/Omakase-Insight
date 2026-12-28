@@ -8,10 +8,6 @@ use App\Models\User;
 use App\Services\SeatStatus;
 use Database\Seeders\SeatSeeder;
 
-/*
-| Room Map 3D admin (Arya, feat/reservasi): JSON status kursi admin dan peta baca-saja di dashboard.
-*/
-
 beforeEach(function () {
     $this->seed(SeatSeeder::class);
 

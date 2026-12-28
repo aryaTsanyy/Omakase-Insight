@@ -1,12 +1,6 @@
-{{--
-    Kartu "Your reservation" di kiri wizard (Figma: Reservation Summary, Device=Desktop).
-    Variabel:
-      - $reservation (opsional): isi otomatis dari reservasi yang sedang ditahan.
-      - atau isi manual: $date, $time, $seats, $guests, $total, $dp (null = sembunyikan blok DP), $note.
-      - $live (opsional): ekspresi Alpine per kolom, mis. ['seats' => "selected.join(', ')"], untuk halaman pilih kursi.
---}}
+{{-- Kartu "Your reservation" di kiri wizard --}}
 @php
-    $rupiah = fn (int|float $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
+    $rupiah = \App\Models\Reservation::rupiah(...);
     $live = $live ?? [];
 
     if (isset($reservation)) {

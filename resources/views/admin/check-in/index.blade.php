@@ -1,11 +1,7 @@
-{{--
-    Check-in tamu (Figma: "Admin / Check-in" valid 121:2510, kode tidak ditemukan 121:2818, sudah dipakai 121:3113).
-    Admin mengetik kode pass lalu klik; pindai barcode/QR menyusul (PRD). $state: valid, not_found, used, cancelled,
-    expired, unpaid, other_day, atau null (belum ada kode).
---}}
+{{-- Check-in tamu --}}
 @use('App\Models\Reservation')
 @php
-    $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
+    $rupiah = Reservation::rupiah(...);
     $isOmakase = $reservation?->service_type === Reservation::SERVICE_OMAKASE;
     $isPaid = $reservation?->payment_status === 'paid';
     $detailUrl = $reservation ? route('admin.reservations.show', ['reservation' => $reservation->code, 'q' => $reservation->code]) : null;
