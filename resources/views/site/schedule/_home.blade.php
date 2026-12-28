@@ -2,193 +2,133 @@
     $timezone = 'Asia/Jakarta';
     $today = \Illuminate\Support\Carbon::today($timezone);
     $todayStr = $today->toDateString();
-    $isoToday = $today->dayOfWeekIso;
 
-    // Ambil jadwal sesi Omakase mulai hari ini ke depan (dikelompokkan per tanggal, maksimal 4 tanggal terdekat)
+    $cafeHours = \App\Models\CafeHour::query()->get()->keyBy('day_of_week');
+
+    $weekdayHour = $cafeHours->get(1);
+    $weekendHour = $cafeHours->get(6);
+
+    $weekdayOpen = $weekdayHour && ! $weekdayHour->is_closed ? substr((string) $weekdayHour->open_time, 0, 2) . '–' . substr((string) $weekdayHour->close_time, 0, 2) : '08–19';
+
+    $weekendOpen = $weekendHour && ! $weekendHour->is_closed ? substr((string) $weekendHour->open_time, 0, 2) . '–' . substr((string) $weekendHour->close_time, 0, 2) : '17–20';
+
+    $nextSession = \App\Models\OmakaseSession::query()
+        ->withCount([
+            'reservations as active_reservations_count' => fn ($q) => $q->whereIn('status', ['hold', 'confirmed']),
+        ])
+        ->whereDate('date', '>=', $todayStr)
+        ->where('is_closed', false)
+        ->orderBy('date')
+        ->orderBy('start_time')
+        ->first();
+
+    $bookingUrl = \Illuminate\Support\Facades\Route::has('site.reservations.omakase')
+        ? route('site.reservations.omakase', $nextSession ? ['session_id' => $nextSession->id] : [])
+        : (\Illuminate\Support\Facades\Route::has('site.reservations.create')
+            ? route('site.reservations.create', array_filter([
+                'service' => 'omakase',
+                'session_id' => $nextSession?->id,
+            ]))
+            : url('/reservations/omakase' . ($nextSession ? '?session_id=' . $nextSession->id : '')));
+
+    $sittingsUrl = \Illuminate\Support\Facades\Route::has('site.schedule.index')
+        ? route('site.schedule.index')
+        : '#upcoming-sittings';
+
     $upcomingSessionsByDate = \App\Models\OmakaseSession::query()
+        ->withCount([
+            'reservations as active_reservations_count' => fn ($q) => $q->whereIn('status', ['hold', 'confirmed']),
+        ])
         ->whereDate('date', '>=', $todayStr)
         ->orderBy('date')
         ->orderBy('start_time')
         ->get()
         ->groupBy(fn ($item) => \Illuminate\Support\Carbon::parse($item->date)->toDateString())
         ->take(4);
-
-    // Hitung status jam operasional Daily café hari ini (override > jam standar > default)
-    $todayOverride = \App\Models\CafeHourOverride::query()
-        ->whereDate('date', $todayStr)
-        ->first();
-
-    $todayStandard = \App\Models\CafeHour::query()
-        ->where('day_of_week', $isoToday)
-        ->first();
-
-    $isWeekendToday = in_array($isoToday, [6, 7], true);
-    $cafeTodayLabel = $isWeekendToday ? '17:00 – 20:00 WIB' : '08:00 – 19:00 WIB';
-    $cafeTodayClosed = false;
-
-    if ($todayOverride) {
-        if ($todayOverride->is_closed) {
-            $cafeTodayClosed = true;
-            $cafeTodayLabel = 'Tutup hari ini';
-        } else {
-            $cafeTodayLabel = substr((string) $todayOverride->open_time, 0, 5)
-                . ' – '
-                . substr((string) $todayOverride->close_time, 0, 5)
-                . ' WIB';
-        }
-    } elseif ($todayStandard) {
-        if ($todayStandard->is_closed) {
-            $cafeTodayClosed = true;
-            $cafeTodayLabel = 'Libur rutin';
-        } else {
-            $cafeTodayLabel = substr((string) $todayStandard->open_time, 0, 5)
-                . ' – '
-                . substr((string) $todayStandard->close_time, 0, 5)
-                . ' WIB';
-        }
-    }
 @endphp
 
-<div class="mx-auto max-w-[1392px] space-y-10">
-    {{-- Header Section Jadwal --}}
-    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-        <div class="max-w-2xl">
-            <p class="text-overline font-bold uppercase tracking-widest text-ink-secondary">
-                Jadwal &amp; Sesi &middot; Sabtu &amp; Minggu
-            </p>
-            <h2 class="mt-3 font-display text-3xl sm:text-4xl font-light tracking-tight text-ink">
-                Sesi Omakase Mendatang
-            </h2>
-            <p class="mt-3 text-sm sm:text-base font-light text-ink-secondary">
-                Tiga kursi bar eksklusif (B1&ndash;B3) per batch berdurasi 75 menit bersama brewer kami. Pilih tanggal dan slot waktu yang tersedia sebelum melakukan reservasi.
-            </p>
-        </div>
+<div class="mx-auto max-w-[1392px] space-y-14">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <h2 class="font-display text-4xl sm:text-5xl lg:text-[56px] font-light leading-[1.08] tracking-tight text-[#2C1810]">
+            Reserve a caf&eacute; seat, or<br>
+            <span class="italic md:ml-14 inline-block">book the omakase.</span>
+        </h2>
 
-        {{-- Info Ringkas Jam Daily Café Hari Ini --}}
-        <div class="rounded-[20px] border border-line bg-surface px-5 py-4 flex items-center justify-between sm:justify-start gap-4 shrink-0">
-            <div>
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
-                    Daily café hari ini ({{ $today->locale('id')->translatedFormat('l') }})
-                </p>
-                <p class="mt-0.5 text-sm font-semibold {{ $cafeTodayClosed ? 'text-red-700' : 'text-ink' }}">
-                    {{ $cafeTodayLabel }}
-                </p>
-            </div>
-            <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold {{ $cafeTodayClosed ? 'bg-red-600 text-white' : 'bg-emerald-700 text-white' }}">
-                {{ $cafeTodayClosed ? 'Tutup' : 'Buka' }}
-            </span>
-        </div>
+        <p class="text-sm sm:text-base font-light leading-relaxed text-[#2C1810]/80 md:max-w-[260px] md:pb-1">
+            Daily caf&eacute; on weekdays. A small, booked omakase on weekends.
+        </p>
     </div>
 
-    {{-- Grid Kartu Tanggal & Batch Sesi Omakase --}}
-    @if ($upcomingSessionsByDate->isEmpty())
-        <div class="rounded-[24px] border border-line bg-surface p-10 text-center space-y-2">
-            <p class="font-display text-xl font-normal text-ink">
-                Belum ada jadwal sesi Omakase terbuka
-            </p>
-            <p class="text-sm text-ink-secondary max-w-md mx-auto">
-                Jadwal batch akhir pekan berikutnya sedang disusun oleh tim brewer kami. Silakan kunjungi kembali halaman ini dalam waktu dekat.
-            </p>
-        </div>
-    @else
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-            @foreach ($upcomingSessionsByDate as $dateStr => $daySessions)
-                @php
-                    $dateObj = \Illuminate\Support\Carbon::parse($dateStr, $timezone);
-                @endphp
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <article class="rounded-[28px] border border-[#E5DDD3] bg-[#FBF8F3] p-8 sm:p-10 flex flex-col justify-between min-h-[260px]">
+            <div class="space-y-8">
+                <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#2C1810]/80">
+                    Daily Caf&eacute;
+                </p>
 
-                <article class="rounded-[24px] border border-line bg-surface p-6 flex flex-col justify-between gap-5 transition hover:border-espresso/60">
-                    <div class="space-y-4">
-                        {{-- Header Tanggal --}}
-                        <div class="flex items-baseline justify-between gap-2 border-b border-line pb-3.5">
-                            <div>
-                                <p class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-                                    {{ $dateObj->locale('id')->translatedFormat('l') }}
-                                </p>
-                                <h3 class="mt-0.5 font-display text-2xl font-normal text-ink">
-                                    {{ $dateObj->locale('id')->translatedFormat('d M Y') }}
-                                </h3>
-                            </div>
+                <div class="flex items-center justify-between gap-4 border-b border-[#E5DDD3] pb-4 text-sm">
+                    <span class="text-[#2C1810]/70">Open</span>
+                    <span class="font-medium text-[#2C1810] text-right">
+                        Mon&ndash;Fri {{ $weekdayOpen }} &middot; Sat&ndash;Sun {{ $weekendOpen }}
+                    </span>
+                </div>
+            </div>
 
-                            <span class="rounded-full bg-sunken px-2.5 py-1 text-[11px] font-medium text-ink-secondary">
-                                {{ $daySessions->count() }} batch
-                            </span>
-                        </div>
+            <div class="mt-8 flex flex-wrap items-center gap-6">
+                <a
+                    href="#cafe"
+                    class="inline-flex items-center justify-center rounded-full border border-[#2C1810] px-6 py-2.5 text-sm font-medium text-[#2C1810] transition hover:bg-[#2C1810] hover:text-[#FBF8F3]"
+                >
+                    See the menu
+                </a>
 
-                        {{-- Daftar Slot Batch pada Tanggal Tersebut --}}
-                        <div class="space-y-3">
-                            @foreach ($daySessions as $session)
-                                @php
-                                    $slotTime = substr((string) $session->start_time, 0, 5);
-                                    $remaining = $session->seatsLeft();
-                                    $isClosed = (bool) $session->is_closed;
-                                    $isFull = ! $isClosed && $remaining === 0;
-                                    $isBookable = ! $isClosed && ! $isFull;
+                <a
+                    href="#cafe"
+                    class="text-sm font-medium text-[#2C1810] underline underline-offset-4 transition hover:opacity-70"
+                >
+                    How to find us
+                </a>
+            </div>
+        </article>
 
-                                    $queryParams = [
-                                        'session_id' => $session->id,
-                                        'date' => $dateStr,
-                                        'time' => $slotTime,
-                                    ];
+        <article class="rounded-[28px] bg-[#26110A] p-8 sm:p-10 text-[#FBF8F3] flex flex-col justify-between min-h-[260px]">
+            <div class="space-y-6">
+                <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#FBF8F3]/80">
+                    Omakase &middot; Booked Sitting
+                </p>
 
-                                    $reservationUrl = \Illuminate\Support\Facades\Route::has('site.reservations.omakase')
-                                        ? route('site.reservations.omakase', $queryParams)
-                                        : (\Illuminate\Support\Facades\Route::has('site.reservations.create')
-                                            ? route('site.reservations.create', array_merge(['service' => 'omakase'], $queryParams))
-                                            : url('/reservations/omakase?' . http_build_query($queryParams)));
-                                @endphp
-
-                                <div class="rounded-2xl border {{ $isClosed ? 'border-red-200 bg-red-50/40' : ($isFull ? 'border-line bg-page opacity-75' : 'border-line bg-page') }} p-4 space-y-2">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-sm font-semibold {{ $isClosed || $isFull ? 'text-ink-secondary line-through' : 'text-ink' }}">
-                                            {{ $slotTime }} WIB
-                                        </span>
-
-                                        @if ($isClosed)
-                                            <span class="rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                                                Ditutup
-                                            </span>
-                                        @elseif ($isFull)
-                                            <span class="rounded-full bg-stone-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                                                Penuh
-                                            </span>
-                                        @else
-                                            <span class="rounded-full bg-emerald-700 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                                                {{ $remaining }} kursi tersisa
-                                            </span>
-                                        @endif
-                                    </div>
-
-                                    <p class="text-sm font-medium {{ $isClosed || $isFull ? 'text-ink-secondary' : 'text-ink' }} leading-snug">
-                                        {{ $session->shared_topic }}
-                                    </p>
-
-                                    <p class="text-xs text-ink-secondary">
-                                        Brewer: {{ $session->brewer_name }} &middot; {{ $session->duration_minutes ?? 75 }} menit
-                                    </p>
-
-                                    @if ($isBookable)
-                                        <div class="pt-1">
-                                            <a
-                                                href="{{ $reservationUrl }}"
-                                                class="inline-flex w-full items-center justify-center rounded-full bg-espresso px-4 py-2 text-xs font-medium text-ink-inverse transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-espresso"
-                                            >
-                                                Pesan sesi ini
-                                            </a>
-                                        </div>
-                                    @endif
-                                </div>
-                            @endforeach
-                        </div>
+                <div class="space-y-4 text-sm">
+                    <div class="flex items-center justify-between gap-4 border-b border-[#FBF8F3]/15 pb-4">
+                        <span class="text-[#FBF8F3]/75">When</span>
+                        <span class="font-medium text-[#FBF8F3] text-right">
+                            Sat&ndash;Sun &middot; 10:00, 12:30, 15:00
+                        </span>
                     </div>
 
-                    {{-- Footer Kartu --}}
-                    <div class="pt-3 border-t border-line/70 flex items-center justify-between text-xs text-ink-secondary">
-                        <span>Rp125.000 / kursi</span>
-                        <span>Kursi B1&ndash;B3</span>
+                    <div class="flex items-center justify-between gap-4 border-b border-[#FBF8F3]/15 pb-4">
+                        <span class="text-[#FBF8F3]/75">Price</span>
+                        <span class="font-medium text-[#FBF8F3] text-right">
+                            Rp 125.000 per seat
+                        </span>
                     </div>
-                </article>
-            @endforeach
-        </div>
-    @endif
+                </div>
+            </div>
+
+            <div class="mt-8 flex flex-wrap items-center gap-6">
+                <a
+                    href="#"
+                    class="inline-flex items-center justify-center rounded-full border border-[#FBF8F3]/70 px-6 py-2.5 text-sm font-medium text-[#FBF8F3] transition hover:bg-[#FBF8F3] hover:text-[#26110A]"
+                >
+                    See sittings
+                </a>
+
+                <a
+                    href="{{ $bookingUrl }}"
+                    class="text-sm font-medium text-[#FBF8F3] underline underline-offset-4 transition hover:opacity-75"
+                >
+                    Book a seat
+                </a>
+            </div>
+        </article>
+    </div>
 </div>
