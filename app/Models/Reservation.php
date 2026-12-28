@@ -215,6 +215,32 @@ class Reservation extends Model
     }
 
     /**
+     * Status in the member's own history (Figma: Riwayat kunjungan): label plus the Tailwind class of its dot.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public function memberStatus(): array
+    {
+        $endsAt = Carbon::parse($this->date->toDateString().' '.$this->end_time);
+
+        return match (true) {
+            $this->status === self::STATUS_CANCELLED => ['Dibatalkan', 'bg-danger'],
+            $this->attendance === 'present' => ['Hadir', 'bg-success'],
+            $this->attendance === 'absent' => ['Tidak hadir', 'bg-ink-disabled'],
+            $endsAt->isFuture() => ['Mendatang', 'bg-espresso'],
+            default => ['Selesai', 'bg-ink-disabled'],
+        };
+    }
+
+    /**
+     * Place and seats for the guest, e.g. "Brewer Bar B1, B2" or "Sharing table T3".
+     */
+    public function seatPlace(): string
+    {
+        return trim(($this->service_type === self::SERVICE_OMAKASE ? 'Brewer Bar ' : 'Sharing table ').$this->seatCodes());
+    }
+
+    /**
      * Record the rest of the bill as paid at the venue ("Tandai lunas di tempat").
      */
     public function markPaidOnSite(): void
@@ -304,13 +330,37 @@ class Reservation extends Model
     }
 
     /**
+     * The guest's number for wa.me (628…), or null when it is empty or not a valid Indonesian mobile number.
+     */
+    public function whatsAppNumber(): ?string
+    {
+        $phone = Guest::normalizePhone($this->guest?->phone);
+
+        return preg_match('/^628\d{7,12}$/', $phone) ? $phone : null;
+    }
+
+    /**
+     * Draft of the invoice reminder (Figma: Invoice & follow up, "Draft pesan"); the admin may edit it before sending.
+     */
+    public function followUpMessage(): string
+    {
+        $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
+        $day = $this->date->isToday() ? 'hari ini' : 'pada '.$this->date->locale('id')->translatedFormat('l, j F');
+
+        return 'Halo Kak '.strtok((string) $this->guest?->name, ' ').', ini Omakase Insight. Kami mengingatkan sesi Coffee Omakase Kakak '
+            .$day.' pukul '.substr($this->start_time, 0, 5).', kursi '.$this->seatCodes().".\n\n"
+            .'DP '.$rupiah($this->dp_amount).' sudah kami terima. Sisa pembayaran '.$rupiah($this->remainingAmount())
+            .' dapat dibayar langsung di tempat. Mohon hadir tepat waktu (toleransi 10 menit). Terima kasih.';
+    }
+
+    /**
      * wa.me link with a prefilled follow-up message, or null when the guest has no valid WhatsApp number (628…).
      */
     public function whatsAppUrl(): ?string
     {
-        $phone = Guest::normalizePhone($this->guest?->phone);
+        $phone = $this->whatsAppNumber();
 
-        if (! preg_match('/^628\d{7,12}$/', $phone)) {
+        if ($phone === null) {
             return null;
         }
 
@@ -389,6 +439,20 @@ class Reservation extends Model
                         ->where('hold_expires_at', '>', now());
                 });
         });
+    }
+
+    /**
+     * "Invoice belum lunas": confirmed Omakase reservations from today on that still owe the rest.
+     *
+     * @param  Builder<Reservation>  $query
+     */
+    #[Scope]
+    protected function unpaidInvoices(Builder $query): void
+    {
+        $query->where('service_type', self::SERVICE_OMAKASE)
+            ->where('status', self::STATUS_CONFIRMED)
+            ->where('payment_status', '!=', 'paid')
+            ->whereDate('date', '>=', today());
     }
 
     /**

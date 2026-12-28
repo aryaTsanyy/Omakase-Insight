@@ -971,6 +971,7 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                             name="capacity"
                             type="number"
                             min="1"
+                            max="3"
                             class="mt-1 block w-full rounded-xl border-line bg-page"
                             :value="$isEditingModal ? old('capacity') : ($session->capacity ?? 3)"
                         />
@@ -1166,6 +1167,7 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                         name="capacity"
                         type="number"
                         min="1"
+                        max="3"
                         class="mt-1 block w-full rounded-xl border-line bg-page"
                         :value="old('_form_type') === 'store_session' ? old('capacity', 3) : 3"
                     />

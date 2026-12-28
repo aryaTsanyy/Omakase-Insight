@@ -27,9 +27,6 @@ class ScheduleController extends Controller
             : Carbon::today('Asia/Jakarta')->toDateString();
 
         $query = OmakaseSession::query()
-            ->withCount([
-                'reservations as active_reservations_count' => fn ($q) => $q->whereIn('status', ['hold', 'confirmed']),
-            ])
             ->whereDate('date', '>=', $from)
             ->orderBy('date')
             ->orderBy('start_time');

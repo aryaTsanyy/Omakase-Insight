@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Auth\AdminPinController;
+use App\Http\Controllers\Auth\AdminPinResetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Site\HomeController;
 use Illuminate\Http\Request;
@@ -19,12 +20,13 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/', HomeController::class)->name('site.home');
+Route::get('/live-room', [HomeController::class, 'live'])->name('site.live'); // isi kartu "Live from the room"
 
-// Setelah login: admin ke dashboard admin (lewat PIN), member ke homepage.
+// Setelah login: admin ke dashboard admin (lewat PIN), member ke Member Pass.
 Route::get('/dashboard', function (Request $request) {
     return $request->user()->isAdmin()
         ? redirect()->route('admin.dashboard')
-        : redirect()->route('site.home');
+        : redirect()->route('site.member.pass');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
@@ -37,6 +39,12 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('pin', [AdminPinController::class, 'create'])->name('pin.create');
     Route::post('pin', [AdminPinController::class, 'store'])->middleware('throttle:10,1')->name('pin.store');
+
+    // Lupa PIN: kode 6 digit ke email owner, lalu PIN baru.
+    Route::get('pin/forgot', [AdminPinResetController::class, 'show'])->name('pin.forgot');
+    Route::post('pin/forgot', [AdminPinResetController::class, 'send'])->middleware('throttle:3,1')->name('pin.send-code');
+    Route::post('pin/forgot/verify', [AdminPinResetController::class, 'verify'])->middleware('throttle:10,1')->name('pin.verify-code');
+    Route::put('pin/forgot', [AdminPinResetController::class, 'update'])->middleware('throttle:10,1')->name('pin.reset');
 });
 
 Route::middleware(['auth', 'admin', 'pin'])->prefix('admin')->name('admin.')->group(function () {
@@ -59,3 +67,5 @@ require __DIR__.'/admin/seats.php';       // Arya: status kursi Room Map 3D admi
 require __DIR__.'/admin/reservations.php'; // Arya: Reservasi + Check-in admin
 require __DIR__.'/admin/users.php';        // Arya: Manajemen User (Data Tamu, Kelola Membership)
 require __DIR__.'/admin/recap.php';        // Arya: Rekap omzet
+require __DIR__.'/admin/payments.php';     // Arya: Invoice dan follow up
+require __DIR__.'/site/member.php';        // Arya: Member Pass

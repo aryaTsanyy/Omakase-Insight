@@ -8,6 +8,7 @@ use App\Models\CafeHour;
 use App\Models\CafeHourOverride;
 use App\Models\OmakaseSession;
 use App\Models\Reservation;
+use Carbon\Constants\UnitValue;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -47,7 +48,7 @@ class OmakaseSessionController extends Controller
             ->whereDate('date', '>=', $weekStart->toDateString())
             ->whereDate('date', '<=', $weekStart->copy()->addDays(6)->toDateString())
             ->get(['date'])
-            ->countBy(fn (Reservation $reservation): string => $reservation->date->toDateString());
+            ->countBy(fn ($reservation): string => Carbon::parse($reservation->date)->toDateString());
 
         return view('admin.schedule.index', [
             'sessions' => $sessions,
@@ -138,16 +139,13 @@ class OmakaseSessionController extends Controller
             ->with('success', 'Sesi Omakase berhasil dihapus.');
     }
 
-    /**
-     * Buka atau tutup satu sesi dari panel "Atur" tanpa mengubah data lain. Reservasi yang sudah masuk tetap tersimpan.
-     */
     public function toggle(Request $request, OmakaseSession $schedule): RedirectResponse
     {
         $redirect = redirect()
             ->route('admin.schedule.index', ['week' => $this->resolveWeekStart($schedule->date, $request)])
             ->with('open_day', $request->input('_open_day'));
 
-        if ($schedule->date->lt(Carbon::today(self::TIMEZONE))) {
+        if (Carbon::parse($schedule->date, self::TIMEZONE)->lt(Carbon::today(self::TIMEZONE))) {
             return $redirect->with('error', 'Sesi yang sudah lewat tidak dapat dibuka atau ditutup.');
         }
 
@@ -164,9 +162,6 @@ class OmakaseSessionController extends Controller
             : "Sesi {$slot} dibuka kembali.");
     }
 
-    /**
-     * Tutup semua sesi Omakase yang masih buka pada satu tanggal. Reservasi yang sudah masuk tetap tersimpan.
-     */
     public function closeDay(Request $request): RedirectResponse
     {
         $validated = $request->validate(
@@ -206,7 +201,7 @@ class OmakaseSessionController extends Controller
             $parsed = Carbon::today(self::TIMEZONE);
         }
 
-        return $parsed->startOfWeek(Carbon::MONDAY)->toDateString();
+        return $parsed->startOfWeek(UnitValue::MONDAY)->toDateString();
     }
 
     private function normalizeTime(string $time): string

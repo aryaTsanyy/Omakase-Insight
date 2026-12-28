@@ -6,11 +6,6 @@ use App\Models\Review;
 use App\Models\User;
 
 
-/**
- * Catatan: jika factory Reservation/Guest dari Arya butuh kolom tertentu,
- * isi lewat array di helper di bawah. Jangan ubah factory-nya.
- */
-
 function memberWithPresentReservation(): array
 {
     $member = User::factory()->create();
@@ -202,12 +197,16 @@ test('admin bisa menghapus ulasan', function () {
 test('API ulasan bisa difilter berdasarkan rating', function () {
     [$member1, $reservation1] = memberWithPresentReservation();
     makeReview($reservation1, $member1, [
-        'status' => 'approved', 'approved_at' => now(), 'rating' => 5,
+        'status' => 'approved',
+        'approved_at' => now(),
+        'rating' => 5,
     ]);
 
     [$member2, $reservation2] = memberWithPresentReservation();
     makeReview($reservation2, $member2, [
-        'status' => 'approved', 'approved_at' => now(), 'rating' => 3,
+        'status' => 'approved',
+        'approved_at' => now(),
+        'rating' => 3,
     ]);
 
     $this->getJson('/api/reviews?rating=5')
@@ -220,4 +219,62 @@ test('rating di luar 1 sampai 5 ditolak oleh API', function () {
     $this->getJson('/api/reviews?rating=9')
         ->assertStatus(422)
         ->assertJsonValidationErrors('rating');
+});
+
+test('pengunjung yang belum login diarahkan ke halaman login', function () {
+    [, $reservation] = memberWithPresentReservation();
+
+    $this->get('/reviews/create/'.$reservation->id)->assertRedirect(route('login'));
+    $this->get('/reviews/mine')->assertRedirect(route('login'));
+});
+
+test('member yang belum hadir tidak bisa membuka form ulasan', function () {
+    $member = User::factory()->create();
+    $guest = Guest::factory()->create(['user_id' => $member->id]);
+    $reservation = Reservation::factory()->create([
+        'guest_id' => $guest->id,
+        'attendance' => 'pending',
+    ]);
+
+    $this->actingAs($member)
+        ->get('/reviews/create/'.$reservation->id)
+        ->assertForbidden();
+});
+
+test('tombol Tulis ulasan hanya muncul untuk kunjungan yang hadir', function () {
+    $member = User::factory()->create();
+    $guest = Guest::factory()->create(['user_id' => $member->id]);
+    $hadir = Reservation::factory()->create([
+        'guest_id' => $guest->id,
+        'attendance' => 'present',
+    ]);
+    $belumHadir = Reservation::factory()->create([
+        'guest_id' => $guest->id,
+        'attendance' => 'pending',
+    ]);
+
+    $this->actingAs($member)
+        ->get('/reviews/mine')
+        ->assertOk()
+        ->assertSee('/reviews/create/'.$hadir->id, false)
+        ->assertDontSee('/reviews/create/'.$belumHadir->id, false);
+});
+
+test('homepage hanya menampilkan ulasan yang disetujui', function () {
+    [$member1, $reservation1] = memberWithPresentReservation();
+    makeReview($reservation1, $member1, [
+        'status' => 'approved',
+        'approved_at' => now(),
+        'body' => 'Ulasan yang sudah disetujui admin.',
+    ]);
+
+    [$member2, $reservation2] = memberWithPresentReservation();
+    makeReview($reservation2, $member2, [
+        'status' => 'pending',
+        'body' => 'Ulasan yang masih menunggu admin.',
+    ]);
+
+    $this->view('site.reviews._home')
+        ->assertSee('Ulasan yang sudah disetujui admin.')
+        ->assertDontSee('Ulasan yang masih menunggu admin.');
 });

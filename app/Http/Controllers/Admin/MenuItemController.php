@@ -38,6 +38,7 @@ class MenuItemController extends Controller
                 fn ($query) => $query->archived(),
                 fn ($query) => $query->whereNull('archived_at')->category($tab),
             )
+            ->when($request->query('q'), fn ($q, $search) => $q->where('name', 'like', "%{$search}%"))
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
@@ -114,12 +115,21 @@ class MenuItemController extends Controller
      */
     public function unarchive(MenuItem $menu): RedirectResponse
     {
-        $menu->update([
+        $data = [
             'archived_at' => null,
-        ]);
+        ];
+
+        $message = 'Menu berhasil dipulihkan.';
+
+        if ($menu->category === MenuItem::CATEGORY_OMAKASE && MenuItem::omakaseIsFull()) {
+            $data['is_visible'] = false;
+            $message = 'Menu Musim ini berhasil dipulihkan dalam status disembunyikan karena batas maksimal 4 menu yang ditampilkan sudah tercapai.';
+        }
+
+        $menu->update($data);
 
         return redirect()->route('admin.menu.index', ['tab' => $menu->category])
-            ->with('success', 'Menu berhasil dipulihkan.');
+            ->with('success', $message);
     }
 
     /**
@@ -130,6 +140,11 @@ class MenuItemController extends Controller
         if (!is_null($menu->archived_at)) {
             return redirect()->route('admin.menu.index', ['tab' => 'archived'])
                 ->with('error', 'Menu yang diarsipkan tidak dapat diubah visibilitasnya.');
+        }
+
+        if (!$menu->is_visible && $menu->category === MenuItem::CATEGORY_OMAKASE && MenuItem::omakaseIsFull()) {
+            return redirect()->route('admin.menu.index', ['tab' => $menu->category])
+                ->with('error', 'Menu Musim ini sudah mencapai batas maksimal 4 menu yang ditampilkan.');
         }
 
         $menu->update([

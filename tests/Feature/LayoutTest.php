@@ -19,6 +19,8 @@ test('logged in members see the member pass button instead of login', function (
 
     $response->assertOk()
         ->assertSee('Member Pass')
+        ->assertSee(route('site.member.pass'))
+        ->assertSee('Keluar')
         ->assertDontSee('Masuk Member');
 });
 

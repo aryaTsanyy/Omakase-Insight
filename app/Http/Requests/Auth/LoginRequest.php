@@ -48,7 +48,7 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'email' => 'Email atau password salah. Coba lagi.',
             ]);
         }
 
@@ -58,7 +58,7 @@ class LoginRequest extends FormRequest
             Auth::guard('web')->logout();
 
             throw ValidationException::withMessages([
-                'email' => 'Akun dinonaktifkan oleh owner.',
+                'email' => 'Akun dinonaktifkan oleh owner. Hubungi Omakase untuk mengaktifkan kembali.',
             ]);
         }
     }
