@@ -20,7 +20,7 @@ class MenuItemFactory extends Factory
         return [
             'category' => MenuItem::CATEGORY_EVERYDAY,
             'name' => fake()->words(2, true),
-            'sort_order' => fake()->numberBetween(0, 20),
+            'sort_order' => fake()->numberBetween(1, 20),
             'brew_method' => fake()->randomElement(['V60', 'Aeropress', 'Espresso', 'Cold brew']),
             'bean_origin' => fake()->randomElement(['Gayo, Aceh', 'Kintamani, Bali', 'Toraja', 'Flores Bajawa']),
             'tasting_notes' => fake()->words(3, true),
