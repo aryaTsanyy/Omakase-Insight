@@ -9,10 +9,23 @@
         display: none !important;
     }
 
+    /* Tempo hover seluruh halaman admin; dibaca kelas `transition` lewat tailwind.config.js. */
+    .admin-ui {
+        --motion-duration: 240ms;
+        --motion-ease: theme('transitionTimingFunction.soft');
+    }
+
+    :where(.admin-ui) :where(a, button, label, input, select, textarea, summary, tr) {
+        transition-property: color, background-color, border-color, text-decoration-color, box-shadow, opacity, transform;
+        transition-duration: var(--motion-duration);
+        transition-timing-function: var(--motion-ease);
+    }
+
     /* Animasi admin berhenti bila pengguna meminta gerakan minimal. */
     @media (prefers-reduced-motion: reduce) {
         [data-motion],
-        [data-motion] * {
+        [data-motion] *,
+        .admin-ui * {
             transition-duration: 1ms !important;
             animation-duration: 1ms !important;
         }

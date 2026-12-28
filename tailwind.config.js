@@ -75,7 +75,11 @@ export default {
             },
             // Easing bersama untuk panel, dialog, dan banner admin (masuk halus, tanpa pantulan).
             transitionTimingFunction: {
+                DEFAULT: 'var(--motion-ease, cubic-bezier(0.4, 0, 0.2, 1))',
                 soft: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            },
+            transitionDuration: {
+                DEFAULT: 'var(--motion-duration, 150ms)',
             },
             dropShadow: {
                 navbar: '0px 25px 25px rgba(0, 0, 0, 0.25)',
