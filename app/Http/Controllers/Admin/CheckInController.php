@@ -22,12 +22,13 @@ class CheckInController extends Controller
             ->whereDate('date', today())
             ->where('status', Reservation::STATUS_CONFIRMED);
 
-        return view('admin.check-in.index', [
+        return view($request->ajax() ? 'admin.check-in._result' : 'admin.check-in.index', [
             'code' => $code,
             'reservation' => $reservation,
             'state' => $code ? $this->state($reservation) : null,
             'guestsToday' => (int) (clone $today)->sum('guest_count'),
             'presentToday' => (int) (clone $today)->where('attendance', 'present')->sum('guest_count'),
+            'waiting' => (clone $today)->where('attendance', 'pending')->with(['guest', 'seats'])->orderBy('start_time')->get(),
         ]);
     }
 

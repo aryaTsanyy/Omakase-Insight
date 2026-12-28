@@ -72,7 +72,7 @@
                             @endforeach
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody data-live="reservations">
                         @foreach ($reservations as $reservation)
                             @php
                                 [$statusLabel, $tone] = $reservation->adminStatus();

@@ -16,7 +16,10 @@ class CheckInLookupRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if ($this->has('code')) {
-            $this->merge(['code' => strtoupper(ltrim(trim((string) $this->input('code')), '#'))]);
+            $code = strtoupper(ltrim(trim((string) $this->input('code')), '#'));
+
+            // Boleh diketik singkat, mis. 120437 menjadi OI-1204-37.
+            $this->merge(['code' => preg_replace('/^(?:OI)?-?(\d{4})-?(\d{2})$/', 'OI-$1-$2', $code)]);
         }
     }
 

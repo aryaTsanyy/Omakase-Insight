@@ -27,4 +27,9 @@ class UndoCheckInRequest extends FormRequest
             },
         ];
     }
+
+    protected function getRedirectUrl(): string
+    {
+        return route('admin.check-in.index', ['code' => $this->route('reservation')->code]);
+    }
 }

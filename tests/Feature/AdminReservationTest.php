@@ -280,3 +280,41 @@ test('API GET reservasi per kode tanpa nama dan nomor tamu', function () {
 
     $this->getJson('/api/reservations/OI-0101-99')->assertNotFound()->assertJson(['message' => 'Data tidak ditemukan.']);
 });
+
+test('popup check-in ada di halaman admin, kecuali di halaman Check-in sendiri', function () {
+    $this->actingAsAdminWithPin()->get(route('admin.dashboard'))
+        ->assertOk()->assertSee('data-check-in', false)->assertSee('aria-label="Check-in tamu"', false);
+
+    $this->get(route('admin.check-in.index'))->assertOk()->assertDontSee('aria-label="Check-in tamu"', false);
+});
+
+test('popup check-in menerima isi hasil saja, lengkap dengan tamu yang belum hadir', function () {
+    $waiting = omakaseBooking($this->today);
+    $present = omakaseBooking($this->today, ['attendance' => 'present', 'checked_in_at' => now()], 'B2');
+    $later = omakaseBooking($this->later);
+
+    $this->actingAsAdminWithPin()->get(route('admin.check-in.index'), ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'text/html'])
+        ->assertOk()
+        ->assertDontSee('<html', false)
+        ->assertSee($waiting->code)
+        ->assertDontSee($present->code)
+        ->assertDontSee($later->code);
+});
+
+test('check-in yang gagal dari popup kembali ke hasil kode yang sama', function () {
+    $present = omakaseBooking($this->today, ['attendance' => 'present', 'checked_in_at' => now()]);
+    $waiting = omakaseBooking($this->today, [], 'B2');
+    $this->actingAsAdminWithPin()->from(route('admin.dashboard'));
+
+    $this->post(route('admin.check-in.store', $present->code), ['settle' => '0'])
+        ->assertRedirect(route('admin.check-in.index', ['code' => $present->code]))->assertSessionHasErrors('code');
+    $this->from(route('admin.dashboard'))->delete(route('admin.check-in.destroy', $waiting->code))
+        ->assertRedirect(route('admin.check-in.index', ['code' => $waiting->code]))->assertSessionHasErrors('code');
+});
+
+test('kode pass boleh diketik tanpa OI dan tanda hubung', function () {
+    $reservation = omakaseBooking($this->today);
+
+    $this->actingAsAdminWithPin()->get(route('admin.check-in.index', ['code' => preg_replace('/\D/', '', $reservation->code)]))
+        ->assertOk()->assertSee('Kode valid')->assertSee($reservation->code);
+});
