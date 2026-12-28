@@ -75,21 +75,21 @@ test('too many wrong pins log the admin out', function () {
     expect($admin->fresh()->pin_failed_attempts)->toBe(0);
 });
 
-test('dashboard sends admins to the admin dashboard and members to the homepage', function () {
+test('dashboard sends admins to the admin dashboard and members to their Member Pass', function () {
     $this->actingAs(User::factory()->admin()->create())
         ->get(route('dashboard'))
         ->assertRedirect(route('admin.dashboard'));
 
     $this->actingAs(User::factory()->create())
         ->get(route('dashboard'))
-        ->assertRedirect(route('site.home'));
+        ->assertRedirect(route('site.member.pass'));
 });
 
 test('inactive accounts cannot log in', function () {
     $user = User::factory()->inactive()->create();
 
     $this->post(route('login'), ['email' => $user->email, 'password' => 'password'])
-        ->assertSessionHasErrors(['email' => 'Akun dinonaktifkan oleh owner.']);
+        ->assertSessionHasErrors(['email' => 'Akun dinonaktifkan oleh owner. Hubungi Omakase untuk mengaktifkan kembali.']);
 
     $this->assertGuest();
 });
