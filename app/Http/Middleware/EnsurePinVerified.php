@@ -12,7 +12,7 @@ class EnsurePinVerified
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->session()->has(self::SESSION_KEY)) {
+        if ($request->user()?->isAdmin() && ! $request->session()->has(self::SESSION_KEY)) {
             return redirect()->guest(route('admin.pin.create'));
         }
 

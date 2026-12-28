@@ -1,13 +1,8 @@
 <?php
 
-// {member} hanya cocok dengan akun member, jadi akun admin menghasilkan 404.
-
 use App\Http\Controllers\Admin\GuestController;
 use App\Http\Controllers\Admin\MemberController;
-use App\Models\User;
 use Illuminate\Support\Facades\Route;
-
-Route::bind('member', fn (string $value): User => User::members()->findOrFail($value));
 
 Route::middleware(['auth', 'admin', 'pin'])
     ->prefix('admin')

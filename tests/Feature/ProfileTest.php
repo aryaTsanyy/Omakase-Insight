@@ -83,3 +83,21 @@ test('correct password must be provided to delete account', function () {
 
     $this->assertNotNull($user->fresh());
 });
+
+test('admin harus memasukkan PIN sebelum membuka atau mengubah profil', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->get('/profile')->assertRedirect(route('admin.pin.create'));
+    $this->actingAs($admin)->patch('/profile', ['name' => 'Lain', 'email' => 'lain@example.com'])->assertRedirect(route('admin.pin.create'));
+
+    expect($admin->fresh()->email)->toBe($admin->email);
+});
+
+test('akun admin tidak bisa dihapus dari profil', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAsAdminWithPin($admin)->get('/profile')->assertOk()->assertDontSee('Delete Account');
+    $this->actingAsAdminWithPin($admin)->delete('/profile', ['password' => 'password'])->assertForbidden();
+
+    expect($admin->fresh())->not->toBeNull();
+});

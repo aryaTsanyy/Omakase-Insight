@@ -6,6 +6,7 @@ use App\Models\Reservation;
 use App\Models\Seat;
 use App\Models\User;
 use App\Services\SeatStatus;
+use Database\Seeders\CafeHourSeeder;
 use Database\Seeders\SeatSeeder;
 
 beforeEach(function () {
@@ -112,4 +113,13 @@ test('status kursi admin membawa label per mode dashboard: pembayaran, check-in,
         ->and($seats['T2']['modes']['pembayaran'])->toBe(['label' => 'Bayar di tempat', 'tone' => 'dark'])
         ->and($seats['T2']['modes']['checkin'])->toBe(['label' => 'Rara · Hadir 11:47', 'tone' => 'success'])
         ->and($seats['B3']['modes'])->toBeNull();
+});
+
+test('meja kosong di dashboard tersedia selama café buka', function () {
+    $this->travelTo(today()->next('Tuesday')->setTime(12, 7, 33)->addMilliseconds(482));
+    $this->seed(CafeHourSeeder::class);
+
+    $seats = collect($this->actingAsAdminWithPin()->getJson(route('admin.seats.status'))->json('data'))->where('zone', Seat::ZONE_TABLE);
+
+    expect($seats->pluck('status')->unique()->all())->toBe([SeatStatus::AVAILABLE]);
 });

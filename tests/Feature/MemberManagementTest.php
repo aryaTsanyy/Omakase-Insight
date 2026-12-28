@@ -165,3 +165,22 @@ test('API members hanya mengirim member aktif tanpa data pribadi', function () {
     $this->getJson(route('api.users.show', 'OI-M-0002'))->assertNotFound()->assertJson(['message' => 'Data tidak ditemukan.']);
     $this->getJson(route('api.users.index', ['tier' => str_repeat('a', 31)]))->assertUnprocessable();
 });
+
+test('member yang dinonaktifkan langsung keluar dari akunnya', function () {
+    $member = User::factory()->create();
+    $this->actingAs($member)->get(route('site.member.pass'))->assertOk();
+
+    $member->update(['is_active' => false]);
+
+    $this->get(route('site.member.pass'))->assertRedirect(route('login'))->assertSessionHasErrors('email');
+    $this->assertGuest();
+});
+
+test('akun admin tidak bisa diubah lewat URL member, juga saat route di-cache', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAsAdminWithPin($admin)->patch(route('admin.members.toggle-active', $admin->id))->assertNotFound();
+
+    expect($admin->fresh()->is_active)->toBeTrue()
+        ->and(file_get_contents(base_path('routes/admin/users.php')))->not->toContain('Route::bind');
+});

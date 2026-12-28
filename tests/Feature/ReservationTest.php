@@ -203,3 +203,15 @@ test('API kursi Omakase publik tanpa nama tamu dan kode reservasi', function () 
         ->assertNotFound()
         ->assertExactJson(['message' => 'Data tidak ditemukan.']);
 });
+
+test('kapasitas sesi membatasi jumlah kursi yang bisa dipesan', function () {
+    $this->session->update(['capacity' => 2]);
+
+    $this->post(route('site.reservations.hold', $this->session), ['seats' => ['B1', 'B2', 'B3']])->assertSessionHasErrors('seats');
+    expect(Reservation::count())->toBe(0);
+
+    $this->post(route('site.reservations.hold', $this->session), ['seats' => ['B1']])->assertSessionHasNoErrors();
+
+    expect(app(SeatStatus::class)->forSession($this->session)->pluck('status', 'code')->all())
+        ->toBe(['B1' => SeatStatus::HELD, 'B2' => SeatStatus::AVAILABLE, 'B3' => SeatStatus::BLOCKED]);
+});

@@ -37,11 +37,22 @@ class SeatStatus
             ->with(['seats', 'guest'])
             ->get();
 
-        return $this->build(
+        $seats = $this->build(
             Seat::where('zone', Seat::ZONE_BAR)->orderBy('sort_order')->get(),
             $reservations,
             isBlocked: $session->is_closed || $closesAt->isPast(),
         );
+
+        // Kursi kosong yang melebihi sisa kapasitas sesi ikut ditutup.
+        $free = $session->capacity - $seats->whereNotNull('reservation')->count();
+
+        return $seats->map(function (array $seat) use (&$free): array {
+            if ($seat['status'] === self::AVAILABLE && $free-- <= 0) {
+                $seat['status'] = self::BLOCKED;
+            }
+
+            return $seat;
+        });
     }
 
     public static function currentOrNextSession(): ?OmakaseSession
@@ -79,7 +90,7 @@ class SeatStatus
         $now = now();
 
         return collect($session ? $this->forSession($session) : [])
-            ->concat($this->forCafe($now, $now->format('H:i:s'), 1));
+            ->concat($this->forCafe($now, $now->format('H:i:s'), 1, allowStarted: true));
     }
 
     public static function isCafeOpen(Carbon $startsAt, Carbon $endsAt): bool

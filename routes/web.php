@@ -20,7 +20,8 @@ Route::get('/dashboard', function (Request $request) {
         : redirect()->route('site.member.pass');
 })->middleware('auth')->name('dashboard');
 
-Route::middleware('auth')->group(function () {
+// Middleware pin hanya berlaku untuk admin, jadi member tetap langsung masuk.
+Route::middleware(['auth', 'pin'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

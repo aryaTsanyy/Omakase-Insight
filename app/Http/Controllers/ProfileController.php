@@ -33,6 +33,8 @@ class ProfileController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
+        abort_if($request->user()->isAdmin(), 403, 'Akun admin tidak bisa dihapus.');
+
         $request->validateWithBag('userDeletion', [
             'password' => ['required', 'current_password'],
         ]);
