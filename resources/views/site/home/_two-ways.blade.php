@@ -5,7 +5,7 @@
             Daily café on weekdays. A small, booked omakase on weekends.
         </x-site.heading>
 
-        <div class="mt-12 grid items-start gap-6 lg:mt-16 lg:grid-cols-2">
+        <div class="mt-12 grid items-start gap-6 lg:mt-16 lg:grid-cols-2" data-reveal="article">
             <article class="rounded-[32px] border border-line bg-white/55 p-6 sm:p-10">
                 <h3 class="text-overline font-bold uppercase text-ink-secondary">Daily café</h3>
                 <dl class="mt-8 text-sm">
@@ -29,7 +29,7 @@
                     </div>
                     <div class="flex justify-between gap-6 border-b border-white/15 pb-4">
                         <dt class="text-roast-muted">Price</dt>
-                        <dd class="text-right">Rp {{ number_format(\App\Models\Reservation::OMAKASE_SEAT_PRICE, 0, ',', '.') }} per seat</dd>
+                        <dd class="text-right">{{ \App\Models\Reservation::rupiah(\App\Models\Reservation::OMAKASE_SEAT_PRICE) }} per seat</dd>
                     </div>
                 </dl>
                 <div class="mt-8 flex flex-wrap items-center gap-6">

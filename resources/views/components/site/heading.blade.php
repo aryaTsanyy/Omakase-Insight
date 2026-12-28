@@ -1,10 +1,7 @@
-{{--
-    Judul section homepage (Figma: Section heading). Baris pertama tegak, baris kedua miring dan menjorok.
-    Slot (opsional) tampil di kanan: teks pengantar, angka, atau tombol.
---}}
+{{-- Judul section homepage --}}
 @props(['overline' => null, 'title', 'italic' => null, 'dark' => false, 'id' => null])
 
-<div {{ $attributes->class('flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-16') }}>
+<div {{ $attributes->class('flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-16') }} data-reveal>
     <div>
         @if ($overline)
             <p @class(['mb-4 text-overline font-bold uppercase', 'text-roast-muted' => $dark, 'text-ink-secondary' => ! $dark])>{{ $overline }}</p>
@@ -17,6 +14,6 @@
         </h2>
     </div>
     @if ($slot->isNotEmpty())
-        <div @class(['w-full max-w-[340px] shrink-0 text-base', 'text-roast-muted' => $dark, 'text-ink-secondary' => ! $dark])>{{ $slot }}</div>
+        <div @class(['max-w-[340px] shrink-0 text-base', 'text-roast-muted' => $dark, 'text-ink-secondary' => ! $dark])>{{ $slot }}</div>
     @endif
 </div>

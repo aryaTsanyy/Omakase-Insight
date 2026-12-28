@@ -1,38 +1,43 @@
-{{-- The Room: delapan kursi + status kursi langsung (isi kartu: _live, dimuat ulang tiap 30 detik dari route site.live) --}}
-<section class="bg-sunken px-4 py-16 sm:px-6 lg:py-[120px]">
+{{-- The Room: denah 3D memuat status kursi tiap 15 detik, ringkasan di sampingnya memakai jawaban yang sama --}}
+<section class="bg-sunken px-4 py-16 sm:px-6 lg:py-28">
     <div class="mx-auto max-w-[1216px]">
-        <p class="text-overline font-bold uppercase text-ink-secondary">The room</p>
-        <h2 class="mt-12 font-serif text-[56px] leading-none tracking-[-0.01em] text-ink sm:text-[88px]">
-            Eight seats. <em class="block pl-8 sm:pl-24">Never more.</em>
-        </h2>
+        <x-site.heading overline="The room" title="Eight seats." italic="Never more.">
+            Small on purpose: the brewer knows your name by the second cup.
+        </x-site.heading>
 
-        <div class="mt-12 grid items-start gap-12 lg:grid-cols-2 lg:gap-16">
-            <div>
-                <p class="max-w-[540px] font-serif text-[32px] leading-[1.3] text-ink sm:text-[44px]">Small on purpose: the brewer knows your name by the second cup.</p>
-                <dl class="mt-8 flex flex-wrap gap-x-12 gap-y-6">
-                    @foreach (['Seats in total' => 8, 'At the long counter' => 5, 'At the bar' => 3] as $label => $count)
-                        <div class="flex flex-col-reverse gap-1">
-                            <dt class="text-overline font-bold uppercase text-ink-secondary">{{ $label }}</dt>
-                            <dd class="font-serif text-[56px] leading-none text-ink">{{ $count }}</dd>
-                        </div>
+        <div
+            class="mt-12 grid overflow-hidden rounded-[32px] border border-line bg-page lg:mt-16 lg:grid-cols-[minmax(0,1fr)_360px]"
+            x-data="{ live: @js($live) }"
+            @room-map-payload="live = $event.detail"
+            data-reveal
+        >
+            <div class="flex flex-col justify-center gap-6 p-4 sm:p-8">
+                <x-room-map class="!bg-transparent !p-0" :url="route('site.live')" :seats="$live['data']" :interval="15000" :legend="false" />
+
+                <ul class="flex flex-wrap justify-center gap-x-6 gap-y-2 text-label text-ink-secondary">
+                    @foreach (['Free' => 'border-espresso bg-page', 'Taken' => 'border-ink-disabled bg-seat-occupied', 'Not open' => 'border-line bg-sunken'] as $label => $color)
+                        <li class="flex items-center gap-2"><span class="size-3 rounded-full border-[1.5px] {{ $color }}" aria-hidden="true"></span>{{ $label }}</li>
                     @endforeach
-                </dl>
-                <div class="mt-8 flex flex-wrap gap-3">
-                    <x-site.button href="#visit">Find us →</x-site.button>
-                    <x-site.button :href="route('site.reservations.create')" variant="primary">Book omakase</x-site.button>
-                </div>
+                </ul>
             </div>
 
-            <div
-                class="rounded-[32px] border border-line bg-page p-6 sm:p-8"
-                x-data
-                x-init="setInterval(async () => {
-                    if (document.hidden) return;
-                    const response = await fetch(@js(route('site.live'))).catch(() => null);
-                    if (response?.ok) $el.innerHTML = await response.text();
-                }, 30000)"
-            >
-                @include('site.home._live')
+            <div class="flex flex-col gap-8 border-t border-line p-6 sm:p-8 lg:border-l lg:border-t-0">
+                <p class="text-overline font-bold uppercase text-ink-secondary">Live from the room</p>
+
+                @foreach (['bar' => 'omakase seats free', 'table' => 'café seats free'] as $zone => $label)
+                    <div class="border-b border-line pb-8">
+                        <p class="flex items-end gap-3">
+                            <span class="font-serif text-[64px] leading-[0.85] text-ink" x-text="live.{{ $zone }}.free + ' / ' + live.{{ $zone }}.total">{{ $live[$zone]['free'] }} / {{ $live[$zone]['total'] }}</span>
+                            <span class="text-sm text-ink-secondary">{{ $label }}</span>
+                        </p>
+                        <p class="mt-4 text-sm text-ink-secondary" x-text="live.{{ $zone }}.text">{{ $live[$zone]['text'] }}</p>
+                    </div>
+                @endforeach
+
+                <div class="mt-auto flex flex-wrap gap-3">
+                    <x-site.button :href="route('site.reservations.create')" variant="primary">Book omakase</x-site.button>
+                    <x-site.button href="#visit">Find us →</x-site.button>
+                </div>
             </div>
         </div>
     </div>

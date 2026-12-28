@@ -1,4 +1,3 @@
-{{-- Find us: alamat, jam buka, peta, dan FAQ --}}
 @php
     $maps = 'https://www.google.com/maps/search/?api=1&query='.rawurlencode('Lavali Cluster Blok A7, Karangwangkal, Purwokerto Utara, Banyumas');
     $whatsApp = config('services.whatsapp.number') ? 'https://wa.me/'.config('services.whatsapp.number') : null;
@@ -19,7 +18,7 @@
 
 <section id="visit" class="scroll-mt-20 px-4 py-16 sm:px-6 lg:py-28">
     <div class="mx-auto max-w-[1216px]">
-        <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between" data-reveal>
             <div>
                 <p class="text-overline font-bold uppercase text-ink-secondary">Find us</p>
                 <h2 class="mt-4 font-serif text-[40px] leading-[1.05] tracking-[-0.01em] text-ink sm:text-[56px]">Come straight in.</h2>
@@ -27,7 +26,7 @@
             <address class="max-w-[340px] text-base not-italic text-ink-secondary">Lavali Cluster, Blok A7, Karangwangkal, Purwokerto Utara, Banyumas, Jawa Tengah.</address>
         </div>
 
-        <div class="mt-12 grid gap-12 lg:mt-16 lg:grid-cols-2 lg:gap-16">
+        <div class="mt-12 grid gap-12 lg:mt-16 lg:grid-cols-2 lg:gap-16" data-reveal=":scope > div">
             <div>
                 <dl class="text-sm">
                     @foreach ([
@@ -71,7 +70,7 @@
         </div>
 
         {{-- Peta ilustrasi (Figma 219:1646), tombolnya membuka Google Maps --}}
-        <div class="relative mt-14 h-[340px] overflow-hidden rounded-[32px] border border-line bg-sunken sm:h-[380px]">
+        <div class="relative mt-14 h-[340px] overflow-hidden rounded-[32px] border border-line bg-sunken sm:h-[380px]" data-map data-reveal>
             <svg class="absolute inset-0 size-full" viewBox="0 0 1216 380" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
                 <path class="stroke-page" stroke-width="26" d="M0 133h1216" />
                 <path class="stroke-page" stroke-width="18" d="M0 259h1216M769 0v380M538 0l82 259" />
@@ -89,7 +88,7 @@
 
         <div class="mt-16 lg:mt-20">
             <h3 class="text-overline font-bold uppercase text-ink-secondary">Good to know</h3>
-            <div class="mt-4">
+            <div class="mt-4" data-reveal="details">
                 @foreach ($faq as $question => $answer)
                     <details class="group border-b border-line">
                         <summary class="flex cursor-pointer list-none items-center justify-between gap-6 py-6 font-serif text-[26px] leading-[1.1] text-ink transition hover:opacity-70 sm:text-[32px] [&::-webkit-details-marker]:hidden">

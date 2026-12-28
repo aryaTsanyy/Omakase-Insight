@@ -1,3 +1,5 @@
+@import './home.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,7 +9,7 @@
         display: none !important;
     }
 
-    /* Panel, dialog, dan banner admin (data-motion) berhenti beranimasi bila pengguna meminta gerakan minimal. */
+    /* Animasi admin berhenti bila pengguna meminta gerakan minimal. */
     @media (prefers-reduced-motion: reduce) {
         [data-motion],
         [data-motion] * {
@@ -18,15 +20,53 @@
 }
 
 @layer components {
-    /* Frosted "glass" surface used by the admin rail, pills and panels (Figma: Glass). */
     .glass {
         @apply border border-line bg-surface/[.82] shadow-glass backdrop-blur-[8px];
     }
 
-    /*
-     * Recolorable icon: the Figma SVG is used as a mask and painted with currentColor,
-     * so the same asset works on light tiles and on the dark active tile.
-     */
+    /* Navbar kaca: transparan di paling atas, kacanya muncul saat data-solid="true". */
+    .nav-glass {
+        --nav-bg: rgb(247 245 240 / 0.66);
+        --nav-edge: rgb(67 29 13 / 0.1);
+        --nav-shine: rgb(255 255 255 / 0.85);
+        --nav-shadow: rgb(43 36 31 / 0.12);
+
+        border: 1px solid transparent;
+        background-color: transparent;
+        box-shadow: inset 0 1px 0 0 transparent, 0 10px 30px -6px transparent;
+        -webkit-backdrop-filter: blur(0) saturate(100%);
+        backdrop-filter: blur(0) saturate(100%);
+        transition-property: background-color, border-color, box-shadow, -webkit-backdrop-filter, backdrop-filter;
+        transition-duration: 500ms;
+        transition-timing-function: theme('transitionTimingFunction.soft');
+    }
+
+    .nav-glass[data-theme='dark'] {
+        --nav-bg: rgb(46 19 9 / 0.76);
+        --nav-edge: rgb(255 255 255 / 0.16);
+        --nav-shine: rgb(255 255 255 / 0.22);
+        --nav-shadow: rgb(0 0 0 / 0.28);
+    }
+
+    .nav-glass[data-solid='true'] {
+        border-color: var(--nav-edge);
+        background-color: var(--nav-bg);
+        box-shadow: inset 0 1px 0 0 var(--nav-shine), 0 10px 30px -6px var(--nav-shadow);
+        -webkit-backdrop-filter: blur(20px) saturate(180%);
+        backdrop-filter: blur(20px) saturate(180%);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+        .nav-glass {
+            --nav-bg: theme('colors.page');
+        }
+
+        .nav-glass[data-theme='dark'] {
+            --nav-bg: theme('colors.roast.DEFAULT');
+        }
+    }
+
+    /* SVG dipakai sebagai mask, jadi warnanya mengikuti currentColor. */
     .icon-mask {
         display: inline-block;
         width: 20px;

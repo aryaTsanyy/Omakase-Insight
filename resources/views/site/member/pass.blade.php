@@ -1,8 +1,3 @@
-{{--
-    Member Pass (Figma: Front 45:671, Back 45:857, Cancel Dialog 50:840, kosong 232:2054).
-    Variabel: $member, $upcoming (reservasi mendatang), $visits (2 kunjungan terakhir), $visitCount.
-    Kartu dibalik dengan klik. Undangan event belum ada fiturnya, jadi diganti tautan Ulasan saya.
---}}
 @use('App\Models\Reservation')
 @php
     $tier = trim($member->tier ?: 'Insight').(str_contains(strtolower((string) $member->tier), 'tier') ? '' : ' Tier');
@@ -32,8 +27,7 @@
             <h1 class="sr-only">Member Pass {{ $member->name }}</h1>
 
             <div class="w-full max-w-[340px] [perspective:1400px]">
-                <div class="grid transition-transform duration-700 ease-soft [transform-style:preserve-3d] motion-reduce:transition-none" :class="back && '[transform:rotateY(180deg)]'">
-                    {{-- Depan --}}
+                <div class="grid grid-cols-1 transition-transform duration-700 ease-soft [transform-style:preserve-3d] motion-reduce:transition-none" :class="back && '[transform:rotateY(180deg)]'">
                     <div class="{{ $face }} cursor-pointer" @click="back = true" :inert="back">
                         <x-site.logo />
                         <div class="mt-6 flex items-center justify-between">
@@ -51,7 +45,6 @@
                         <button type="button" class="mt-6 block w-full text-center text-caption text-ink-secondary hover:text-ink">Ketuk kartu untuk membalik</button>
                     </div>
 
-                    {{-- Belakang --}}
                     <div class="{{ $face }} cursor-pointer [transform:rotateY(180deg)]" @click="back = false" :inert="! back">
                         <div class="flex items-center justify-between">
                             <p class="text-overline font-bold uppercase text-ink-secondary">Omakase membership</p>
@@ -122,7 +115,6 @@
                 </form>
             </div>
 
-            {{-- Dialog batalkan --}}
             <div x-show="cancel" x-cloak @keydown.escape.window="cancel = null" class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
                 <div class="fixed inset-0 bg-espresso/60" x-show="cancel" x-transition.opacity @click="cancel = null" aria-hidden="true"></div>
                 <div x-show="cancel" x-transition x-effect="cancel && $nextTick(() => $refs.keep.focus())" class="relative w-full max-w-[400px] rounded-[24px] border border-line bg-surface p-8 shadow-glass-lg">

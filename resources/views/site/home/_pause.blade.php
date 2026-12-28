@@ -1,5 +1,4 @@
-{{-- The Pause (Figma: section kedua homepage) --}}
-<section id="pause" class="scroll-mt-20 px-4 py-20 text-center sm:px-6 lg:py-[120px]">
+<section id="pause" class="px-4 py-20 text-center sm:px-6 lg:py-[120px]" data-reveal=":scope > *">
     <img src="{{ asset('images/home/logo-badge-ink.svg') }}" alt="" width="200" height="200" loading="lazy" class="mx-auto size-40 lg:size-[200px]">
     <div class="mx-auto mt-14 flex max-w-[240px] items-center gap-4">
         <span class="h-px flex-1 bg-line" aria-hidden="true"></span>

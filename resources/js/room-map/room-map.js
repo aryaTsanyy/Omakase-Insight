@@ -73,15 +73,7 @@ function label(className, text) {
     return { object: new CSS2DObject(wrapper), element };
 }
 
-/**
- * Room Map 3D: denah The Pause dengan 8 kursi yang diwarnai per status dari API, diperbarui tiap beberapa detik.
- *
- * Mode "select" (wizard): peta tidak menyimpan pilihan sendiri. Klik kursi mengirim event `room-map-toggle`
- * ({code}), kursi pilihan yang diambil orang lain mengirim `room-map-lost` ({codes}), dan pilihan terkini dibaca dari
- * atribut data-selected di kartu komponen (diikat Alpine). Jadi Alpine dan validasi server tetap sumber kebenaran.
- * Tombol kursi cadangan [data-room-map-seat] di kartu yang sama ikut diatur di sini (tetap jalan tanpa WebGL).
- * Mode "readonly" (dashboard admin): hanya tampil.
- */
+// Pilihan kursi disimpan di Alpine, peta hanya mengirim event room-map-toggle dan room-map-lost.
 export class RoomMap {
     constructor(root) {
         this.root = root;
@@ -126,11 +118,9 @@ export class RoomMap {
         this.poll();
     }
 
-    // ---- Setup -------------------------------------------------------------------------------------------------
-
     createRenderer() {
         try {
-            this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true });
         } catch {
             const hint = this.mode === 'select' ? ' Pakai tombol kursi di bawah.' : '';
             this.root.innerHTML = `<div class="rm-fallback">Peta 3D tidak bisa ditampilkan di perangkat ini.${hint}</div>`;
@@ -186,12 +176,12 @@ export class RoomMap {
         const room = new THREE.Group();
         this.world.add(room);
 
-        // Lantai (slab tipis di bawah y = 0)
-        this.addBox(room, { x: 0, z: 0, w: ROOM.width, d: ROOM.depth, h: SLAB }, {
+        const floor = this.addBox(room, { x: 0, z: 0, w: ROOM.width, d: ROOM.depth, h: SLAB }, {
             top: COLORS.floorTop, side: COLORS.floorSide, outline: COLORS.outline, baseY: -SLAB,
         });
+        // Bayangan perabot hanya digambar di atas lantai, tidak keluar dari ruangan.
+        Object.assign(floor.material[2], { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp });
 
-        // Kerucut pandang dari pintu masuk, jalur pintu, dan penanda "IN"
         const cone = new THREE.Mesh(
             new THREE.CircleGeometry(1.7, 40, THREE.MathUtils.degToRad(14), THREE.MathUtils.degToRad(42)),
             new THREE.MeshBasicMaterial({ color: COLORS.cone, transparent: true, opacity: 0.75, depthWrite: false }),
@@ -206,7 +196,6 @@ export class RoomMap {
         marker.add(outline(marker.geometry, COLORS.outline));
         room.add(marker);
 
-        // Ayunan daun pintu: seperempat lingkaran dari engsel di ujung Curb left
         const swing = Array.from({ length: 25 }, (_, step) => {
             const angle = (-Math.PI / 2) * (step / 24);
 
@@ -221,19 +210,16 @@ export class RoomMap {
         path.computeLineDistances();
         room.add(path);
 
-        // Dinding dan bibir depan (pintu di antara Curb left dan Curb right)
         for (const wall of WALLS) {
             this.addBox(room, wall, { top: COLORS.wallTop, side: COLORS.wallSide, outline: COLORS.outline });
         }
 
-        // Meja bersama dan Brewer Bar, dengan bayangan lembut
         const shadowTexture = softShadowTexture('rect');
         for (const item of FURNITURE) {
             this.addShadow(room, item, shadowTexture);
             this.addBox(room, item, { top: COLORS.furnitureTop, side: COLORS.furnitureSide, outline: COLORS.outline });
         }
 
-        // Tanaman pot di dekat pintu
         const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.14, 28), [basic(COLORS.furnitureSide), basic(COLORS.furnitureTop), basic(COLORS.furnitureSide)]);
         pot.position.copy(floorPoint(PLANT.x, PLANT.z, 0.07));
         pot.add(outline(pot.geometry, COLORS.outline, 20));
@@ -266,7 +252,7 @@ export class RoomMap {
     addShadow(parent, { x, z, w, d }, texture) {
         const shadow = new THREE.Mesh(
             new THREE.PlaneGeometry((w / 0.66) * UNIT, (d / 0.66) * UNIT),
-            new THREE.MeshBasicMaterial({ color: COLORS.shadow, map: texture, transparent: true, opacity: 0.16, depthWrite: false }),
+            new THREE.MeshBasicMaterial({ color: COLORS.shadow, map: texture, transparent: true, opacity: 0.16, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc }),
         );
         shadow.rotation.x = -Math.PI / 2;
         shadow.position.copy(floorPoint(x + w / 2 + 6, z + d / 2 + 14, 0.001));
@@ -410,9 +396,6 @@ export class RoomMap {
         }).observe(this.card, { attributes: true, attributeFilter: ['data-selected', 'data-view'] });
     }
 
-    /**
-     * Ganti mode label (dashboard admin) dengan memudarkan label sebentar, tanpa permintaan baru ke server.
-     */
     switchView(view) {
         if (view === this.view) {
             return;
@@ -426,8 +409,6 @@ export class RoomMap {
             labels?.classList.remove('rm-labels--switching');
         }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150);
     }
-
-    // ---- Data --------------------------------------------------------------------------------------------------
 
     parseStatuses(seats) {
         const statuses = new Map();
@@ -456,6 +437,7 @@ export class RoomMap {
                 }
                 const payload = await response.json();
                 this.applyStatuses(this.parseStatuses(payload.data));
+                this.emit('room-map-payload', payload);
                 this.setHud('live', `Live · ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
             } catch {
                 this.setHud('offline', 'Status belum diperbarui, mencoba lagi…');
@@ -465,10 +447,7 @@ export class RoomMap {
         this.pollTimer = setTimeout(() => this.poll(), this.interval);
     }
 
-    /**
-     * Terapkan status baru. Kursi yang sedang dipilih tapi sudah diambil orang lain dilaporkan lewat event
-     * `room-map-lost` agar Alpine melepasnya; server tetap mengecek ulang saat form dikirim.
-     */
+    // Kursi pilihan yang sudah diambil orang lain dilaporkan lewat event room-map-lost.
     applyStatuses(statuses) {
         this.statuses = statuses;
         const lost = [...this.selected].filter((code) => statuses.get(code)?.status !== 'available');
@@ -492,8 +471,6 @@ export class RoomMap {
     emit(name, detail) {
         this.root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
     }
-
-    // ---- Interaksi ---------------------------------------------------------------------------------------------
 
     pick(event) {
         const rect = this.renderer.domElement.getBoundingClientRect();
@@ -559,8 +536,6 @@ export class RoomMap {
 
         return Math.abs(this.controls.getPolarAngle() - polar) > 0.03 || Math.abs(this.controls.getAzimuthalAngle() - azimuth) > 0.03;
     }
-
-    // ---- Tampilan ----------------------------------------------------------------------------------------------
 
     displayStatus(code) {
         const status = this.statuses.get(code)?.status;
@@ -641,7 +616,6 @@ export class RoomMap {
         this.toastTimer = setTimeout(() => this.toast.classList.remove('is-visible'), 3200);
     }
 
-    /** Sesuaikan kamera ortografis agar seluruh ruangan pas di kotak peta (dihitung dari sudut pandang awal). */
     resize() {
         const width = this.root.clientWidth;
         const height = this.root.clientHeight;

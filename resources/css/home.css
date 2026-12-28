@@ -1,0 +1,139 @@
+[data-home] {
+    --soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-home] [data-waiting] {
+    opacity: 0;
+}
+
+[data-home] #omakase ol > li {
+    position: relative;
+}
+
+[data-home] #omakase ol > li::before {
+    content: '';
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    width: clamp(96px, 11vw, 152px);
+    aspect-ratio: 1;
+    background: url('../images/logo-badge-glass.svg') center / contain no-repeat, radial-gradient(closest-side, rgb(255 255 255 / 0.1), transparent);
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+@media print {
+    [data-home] [data-waiting] {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:has([data-home]) {
+        scroll-behavior: smooth;
+    }
+
+    [data-hero-rise] > * {
+        animation: home-rise 1s var(--soft) backwards;
+    }
+
+    [data-hero-rise] > :nth-child(2) { animation-delay: 120ms; }
+    [data-hero-rise] > :nth-child(3) { animation-delay: 240ms; }
+    [data-hero-rise] > :nth-child(4) { animation-delay: 360ms; }
+
+    [data-scroll-line] {
+        animation: home-scroll-line 2.4s var(--soft) infinite;
+        transform-origin: top;
+    }
+
+    [data-home] details[open] > p {
+        animation: home-rise 500ms var(--soft);
+    }
+}
+
+@keyframes home-rise {
+    from {
+        opacity: 0;
+        transform: translateY(24px);
+    }
+}
+
+@keyframes home-scroll-line {
+    0% { transform: scaleY(0); }
+    60%, 100% { transform: scaleY(1); }
+    100% { opacity: 0; }
+}
+
+/* Hanya untuk mouse, karena di layar sentuh efek hover tertinggal setelah disentuh. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    [data-home] :is(article, #omakase ol > li, a.rounded-full, #cafe img, [data-map] svg, li > :first-child) {
+        transition: transform 500ms var(--soft), box-shadow 500ms var(--soft), background-color 300ms, border-color 300ms, color 300ms, opacity 300ms;
+    }
+
+    [data-home] :is(article, #omakase ol > li):hover {
+        transform: translateY(-6px);
+        box-shadow: 0 24px 48px -16px rgb(43 36 31 / 0.28);
+    }
+
+    [data-home] #omakase ol > li:hover {
+        border-color: rgb(255 255 255 / 0.35);
+        background-color: rgb(255 255 255 / 0.1);
+    }
+
+    [data-home] #omakase ol > li::before {
+        transition: transform 700ms var(--soft), opacity 300ms;
+    }
+
+    [data-home] #omakase ol > li:hover::before {
+        opacity: 1;
+        transform: scale(1.05);
+    }
+
+    [data-home] a.rounded-full:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px -8px rgb(43 36 31 / 0.35);
+    }
+
+    [data-home] a.rounded-full:active {
+        transform: scale(0.97);
+    }
+
+    [data-home] a.underline {
+        transition: text-underline-offset 300ms var(--soft), opacity 300ms;
+    }
+
+    [data-home] a.underline:hover {
+        text-underline-offset: 7px;
+    }
+
+    [data-home] #cafe img:hover {
+        transform: scale(1.02);
+    }
+
+    [data-home] [data-map]:hover svg {
+        transform: scale(1.05);
+    }
+
+    [data-home] :is(#cafe, #schedule) li:hover > :first-child {
+        transform: translateX(8px);
+    }
+
+    [data-home] [data-line] {
+        position: relative;
+    }
+
+    [data-home] [data-line]::before {
+        content: '';
+        position: absolute;
+        inset: -1px 0 auto;
+        height: 1px;
+        background: theme('colors.espresso');
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 700ms var(--soft);
+    }
+
+    [data-home] [data-line]:hover::before {
+        transform: scaleX(1);
+    }
+}

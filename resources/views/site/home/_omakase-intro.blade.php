@@ -1,4 +1,4 @@
-{{-- Pengantar Omakase + kartu musim ($season dari HomeController) --}}
+{{-- Pengantar Omakase + kartu musim --}}
 <div>
     <x-site.heading overline="The omakase · Saturday & Sunday" title="Three guests. Three cups." italic="One conversation." dark>
         <p>Weekends at the bar. You don’t order: the brewer pours, you taste and talk.</p>
@@ -16,7 +16,7 @@
         </dl>
     </x-site.heading>
 
-    <div class="mt-16 flex flex-col gap-8 rounded-[32px] border border-white/15 bg-white/[.06] p-6 sm:flex-row sm:items-end sm:justify-between sm:p-10 lg:mt-20">
+    <div class="mt-16 flex flex-col gap-8 rounded-[32px] border border-white/15 bg-white/[.06] p-6 sm:flex-row sm:items-end sm:justify-between sm:p-10 lg:mt-20" data-reveal>
         <div>
             <p class="text-overline font-bold uppercase text-roast-muted">{{ $season['label'] }}</p>
             <p class="mt-3 font-serif text-[44px] italic leading-[1.05] sm:text-[56px]">{{ $season['name'] }}</p>
