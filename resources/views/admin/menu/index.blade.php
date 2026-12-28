@@ -16,6 +16,10 @@
             <p class="mt-4 rounded-xl border border-success/40 bg-success/10 px-4 py-3 text-sm text-ink" role="status">{{ session('success') }}</p>
         @endif
 
+        @if (session('error'))
+            <p class="mt-4 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{{ session('error') }}</p>
+        @endif
+
         {{-- Tab: Musim ini / Everyday Menu / Arsip --}}
         <nav class="mt-6 flex flex-wrap gap-2" aria-label="Kategori menu">
             @foreach ($tabs as $key => $label)

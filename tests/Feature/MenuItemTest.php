@@ -507,3 +507,67 @@ test('admin bisa memulihkan menu dari arsip dan mengubah visibilitas tanpa dupli
     $archivedMenu->refresh();
     expect($archivedMenu->is_visible)->toBeTrue();
 });
+
+test('tombol Tampilkan gagal mengubah visibilitas menu menjadi aktif jika sudah ada 4 menu omakase aktif', function () {
+    $admin = User::factory()->admin()->create();
+
+    \App\Models\MenuItem::factory()->count(4)->create([
+        'category' => 'omakase',
+        'is_visible' => true,
+        'archived_at' => null,
+    ]);
+
+    $hiddenMenu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'is_visible' => false,
+        'archived_at' => null,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post(route('admin.menu.toggle-visibility', $hiddenMenu))
+        ->assertRedirect(route('admin.menu.index', ['tab' => 'omakase']))
+        ->assertSessionHas('error', 'Menu Musim ini sudah mencapai batas maksimal 4 menu yang ditampilkan.');
+
+    $hiddenMenu->refresh();
+    expect($hiddenMenu->is_visible)->toBeFalse();
+});
+
+test('tombol Pulihkan memulihkan menu arsip omakase dengan status tersembunyi jika sudah ada 4 menu omakase aktif', function () {
+    $admin = User::factory()->admin()->create();
+
+    \App\Models\MenuItem::factory()->count(4)->create([
+        'category' => 'omakase',
+        'is_visible' => true,
+        'archived_at' => null,
+    ]);
+
+    $archivedMenu = \App\Models\MenuItem::factory()->create([
+        'category' => 'omakase',
+        'is_visible' => false,
+        'archived_at' => now(),
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post(route('admin.menu.unarchive', $archivedMenu))
+        ->assertRedirect(route('admin.menu.index', ['tab' => 'omakase']))
+        ->assertSessionHas('success');
+
+    $archivedMenu->refresh();
+    expect($archivedMenu->archived_at)->toBeNull();
+    expect($archivedMenu->is_visible)->toBeFalse();
+});
+
+test('halaman daftar menu admin menampilkan pesan error dari session', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->withSession([
+            'admin_pin_verified_at' => now(),
+            'error' => 'Pesan error tes',
+        ])
+        ->get(route('admin.menu.index'))
+        ->assertSuccessful()
+        ->assertSee('Pesan error tes');
+});
