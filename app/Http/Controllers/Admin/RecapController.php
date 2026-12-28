@@ -46,7 +46,7 @@ class RecapController extends Controller
 
             fputcsv($out, []);
             fputcsv($out, ['DP masuk', $data['totals']['dp']]);
-            fputcsv($out, ['Sisa dibayar di tempat', $data['totals']['settled']]);
+            fputcsv($out, ['Pelunasan di tempat', $data['totals']['settled']]);
             fputcsv($out, ['Belum lunas', $data['totals']['unpaid']]);
             fputcsv($out, ['Total potensi', $data['totals']['potential']]);
             fputcsv($out, ['Reservasi Daily café', $data['cafe']['reservations']]);

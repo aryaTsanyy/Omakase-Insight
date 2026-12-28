@@ -20,7 +20,7 @@ class DashboardController extends Controller
             'upcoming' => $dashboard->upcoming(),
             'activity' => $dashboard->activity(),
             'composition' => $dashboard->seatComposition($next['session'] ?? null),
-            'dpPerDay' => $dashboard->dpPerSessionDay(),
+            'income' => $dashboard->incomeLastDays(),
             'reminders' => $dashboard->reminders($request->user()),
         ]);
     }

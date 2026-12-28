@@ -7,7 +7,7 @@
     $maxBucket = max(1, $buckets->max(fn (array $bucket): int => $bucket['dp'] + $bucket['settled'] + $bucket['unpaid']) ?? 0);
     $stats = [
         ['DP masuk (QRIS)', $totals['dp'], $totals['dp_guests'].' tamu Omakase'],
-        ['Sisa dibayar di tempat', $totals['settled'], $totals['settled_guests'].' tamu'],
+        ['Pelunasan di tempat', $totals['settled'], $totals['settled_guests'].' tamu'],
         ['Belum lunas', $totals['unpaid'], $totals['unpaid_guests'].' tamu · perlu follow up'],
         ['Total potensi', $totals['potential'], $totals['seats'].' kursi Omakase'],
     ];
@@ -67,7 +67,7 @@
                     <ol class="flex h-[200px] min-w-full items-end gap-2" style="min-width: {{ $buckets->count() * 40 }}px">
                         @foreach ($buckets as $bucket)
                             @php($sum = $bucket['dp'] + $bucket['settled'] + $bucket['unpaid'])
-                            <li class="flex h-full flex-1 flex-col items-center justify-end gap-2" title="{{ $bucket['range'] }}: DP {{ $rupiah($bucket['dp']) }} · sisa di tempat {{ $rupiah($bucket['settled']) }} · belum lunas {{ $rupiah($bucket['unpaid']) }}">
+                            <li class="flex h-full flex-1 flex-col items-center justify-end gap-2" title="{{ $bucket['range'] }}: DP {{ $rupiah($bucket['dp']) }} · pelunasan {{ $rupiah($bucket['settled']) }} · belum lunas {{ $rupiah($bucket['unpaid']) }}">
                                 <div class="flex w-full max-w-[44px] flex-col-reverse overflow-hidden rounded-md" style="height: {{ $sum > 0 ? max(4, round(160 * $sum / $maxBucket)) : 2 }}px">
                                     @if ($sum === 0)
                                         <span class="h-full bg-line"></span>
@@ -84,7 +84,7 @@
                 </div>
                 <ul class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-caption text-ink-secondary">
                     <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-espresso" aria-hidden="true"></span>DP masuk</li>
-                    <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-ink-disabled" aria-hidden="true"></span>Sisa di tempat</li>
+                    <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-ink-disabled" aria-hidden="true"></span>Pelunasan di tempat</li>
                     <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-danger" aria-hidden="true"></span>Belum lunas</li>
                 </ul>
             </div>

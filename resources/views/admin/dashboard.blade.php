@@ -6,7 +6,14 @@
         ? rtrim(rtrim(number_format($amount / 1000, 1, ',', '.'), '0'), ',') . 'rb'
         : (string) $amount;
     $card = 'rounded-[20px] border border-line-strong bg-surface p-4';
-    $maxDp = max(1, $dpPerDay->max('amount') ?? 0);
+    $maxIncome = max(1, $income['days']->max('amount'));
+    $barHeight = fn (int $amount): float => round(100 * $amount / $maxIncome, 2);
+    $incomeChange = $income['previous'] > 0 ? (int) round(100 * ($income['total'] - $income['previous']) / $income['previous']) : null;
+    $incomeTrend = match (true) {
+        $incomeChange === null => 'Belum ada data sebelumnya',
+        $incomeChange === 0 => 'Sama dengan 7 hari sebelumnya',
+        default => ($incomeChange > 0 ? 'Naik ' : 'Turun ').abs($incomeChange).'% dari 7 hari sebelumnya',
+    };
 
     // Donut "Komposisi kursi": keliling lingkaran r=54 dibagi per status.
     $circumference = 2 * M_PI * 54;
@@ -35,6 +42,12 @@
 <x-admin-layout group="dashboard" page="Room Map" title="Dashboard">
     {{-- Pengingat --}}
     <x-slot:actions>
+        <a href="{{ route('admin.check-in.index') }}" data-check-in title="Check-in tamu (tombol C)"
+            class="flex h-11 items-center gap-2 rounded-[22px] bg-espresso px-4 text-label font-medium text-ink-inverse shadow-glass transition hover:opacity-90 active:scale-[0.98]">
+            <span class="icon-mask" style="--icon: url('{{ asset('images/icons/check-in.svg') }}')" aria-hidden="true"></span>
+            Check-in
+            <kbd class="hidden rounded-md border border-ink-inverse/30 px-1.5 font-sans text-[10px] leading-4 lg:inline" aria-hidden="true">C</kbd>
+        </a>
         <div class="relative" x-data="{ open: false, hidden: [] }" @click.outside="open = false" @keydown.escape.window="open = false">
             <button type="button" @click="open = ! open" :aria-expanded="open.toString()" aria-controls="reminder-panel"
                 class="glass flex h-11 items-center gap-2 rounded-[22px] px-4 text-label text-ink-secondary">
@@ -95,7 +108,7 @@
                         <span class="font-medium text-ink">belum ada</span>
                     @endif
                 </p>
-                <a href="{{ route('admin.payments.index') }}"
+                <a href="{{ route('admin.payments.index') }}" data-live="invoice"
                     class="flex items-center gap-2 rounded-2xl border border-line bg-surface px-[14px] py-[7px] text-label text-ink-secondary shadow-glass transition hover:bg-sunken">
                     <span @class([
                         'size-2 rounded-full',
@@ -140,15 +153,15 @@
                 </div>
             </section>
 
-            <div class="grid gap-4 md:grid-cols-2">
+            <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {{-- Komposisi kursi --}}
-                <section class="{{ $card }}" aria-labelledby="composition-title">
+                <section class="{{ $card }} flex flex-col" data-live="composition" aria-labelledby="composition-title">
                     <div class="flex items-baseline justify-between gap-2">
                         <h2 id="composition-title" class="font-display text-title font-medium text-ink">Komposisi kursi
                         </h2>
                         <p class="text-caption text-ink-secondary">{{ $composition['total'] }} kursi · sekarang</p>
                     </div>
-                    <div class="mt-4 flex items-center gap-8">
+                    <div class="my-auto flex items-center gap-8 pt-4">
                         <div class="relative size-[132px] shrink-0">
                             <svg viewBox="0 0 132 132" class="size-full -rotate-90" aria-hidden="true">
                                 <circle cx="66" cy="66" r="54" fill="none" stroke="#EEE8E1"
@@ -184,36 +197,76 @@
                     </div>
                 </section>
 
-                {{-- Omzet DP per hari sesi --}}
-                <section class="{{ $card }}" aria-labelledby="dp-title">
+                {{-- Omzet 7 hari terakhir: DP + pelunasan, menurut tanggal sesi --}}
+                <section class="{{ $card }}" data-live="income" aria-labelledby="income-title">
                     <div class="flex items-baseline justify-between gap-2">
-                        <h2 id="dp-title" class="font-display text-title font-medium text-ink">Omzet DP akhir pekan
-                        </h2>
-                        <p class="text-caption text-ink-secondary">Rp per hari</p>
+                        <h2 id="income-title" class="font-display text-title font-medium text-ink">Omzet</h2>
+                        <p class="text-caption text-ink-secondary">7 hari terakhir</p>
                     </div>
-                    @if ($dpPerDay->isEmpty())
-                        <p class="mt-6 text-sm text-ink-secondary">Belum ada hari sesi Omakase yang lewat.</p>
+
+                    <dl class="mt-3 grid grid-cols-2 gap-3">
+                        <div>
+                            <dt class="text-caption text-ink-secondary">Total</dt>
+                            <dd class="whitespace-nowrap font-serif text-[26px] italic leading-tight text-ink xl:text-[32px]">{{ $rupiah($income['total']) }}</dd>
+                            <dd class="text-caption text-ink-secondary">{{ $incomeTrend }}</dd>
+                        </div>
+                        <div class="border-l border-line pl-3">
+                            <dt class="flex items-center gap-2 text-caption text-ink-secondary">
+                                Rata-rata
+                                <span class="w-5 border-t-[1.5px] border-dashed border-ink" aria-hidden="true"></span>
+                            </dt>
+                            <dd class="whitespace-nowrap font-serif text-[26px] italic leading-tight text-ink xl:text-[32px]">{{ $rupiah($income['average']) }}</dd>
+                            <dd class="text-caption text-ink-secondary">per hari sesi · {{ $income['session_days'] }} hari</dd>
+                        </div>
+                    </dl>
+
+                    @if ($income['session_days'] === 0)
+                        <p class="mt-6 text-sm text-ink-secondary">Tidak ada sesi Omakase dalam 7 hari terakhir.</p>
                     @else
-                        <ol class="mt-4 flex h-[148px] items-end gap-2">
-                            @foreach ($dpPerDay as $day)
-                                <li class="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                                    <span class="text-caption text-ink-secondary">{{ $short($day['amount']) }}</span>
-                                    <span @class([
-                                        'w-full max-w-[52px] rounded-lg',
-                                        'bg-espresso' => $loop->last,
-                                        'bg-ink-disabled' => !$loop->last,
-                                    ])
-                                        style="height: {{ max(4, round((96 * $day['amount']) / $maxDp)) }}px"
-                                        title="{{ $rupiah($day['amount']) }}"></span>
-                                    <span
-                                        @class([
-                                            'text-caption',
-                                            'font-medium text-ink' => $loop->last,
-                                            'text-ink-secondary' => !$loop->last,
-                                        ])>{{ $day['date']->locale('id')->translatedFormat('D j') }}</span>
-                                </li>
-                            @endforeach
-                        </ol>
+                        <div class="relative mt-12">
+                            <ol class="grid grid-cols-7">
+                                @foreach ($income['days'] as $day)
+                                    @php($isToday = $day['date']->isToday())
+                                    <li tabindex="0" @class(['group relative rounded-lg text-center text-caption transition hover:bg-sunken focus:outline-none focus-visible:bg-sunken', 'bg-sunken/60' => $isToday])>
+                                        <div class="relative flex h-24 items-end justify-center border-b border-line" aria-hidden="true">
+                                            @if ($day['amount'] > 0)
+                                                <span class="flex w-6 flex-col-reverse gap-0.5 overflow-hidden rounded-t" style="height: {{ $barHeight($day['amount']) }}%">
+                                                    <span class="bg-espresso" style="flex: {{ $day['dp'] }} 0 0"></span>
+                                                    @if ($day['amount'] > $day['dp'])
+                                                        <span class="bg-ink-disabled" style="flex: {{ $day['amount'] - $day['dp'] }} 0 0"></span>
+                                                    @endif
+                                                </span>
+                                                <span class="absolute left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-surface px-1 text-[11px] font-medium leading-4 text-ink transition group-hover:bg-sunken group-focus-visible:bg-sunken" style="bottom: {{ $barHeight($day['amount']) }}%">{{ $short($day['amount']) }}</span>
+                                            @else
+                                                <span class="mb-1 text-ink-disabled">{{ $day['has_session'] ? '0' : '–' }}</span>
+                                            @endif
+                                        </div>
+                                        <span @class(['block py-1.5 leading-4', 'font-medium text-ink' => $isToday, 'text-ink-secondary' => ! $isToday])>
+                                            {{ $day['date']->locale('id')->translatedFormat('D') }}<br>{{ $day['date']->day }}
+                                        </span>
+                                        <span @class([
+                                            'pointer-events-none absolute bottom-full z-20 mb-1 w-max translate-y-1 rounded-xl bg-inverse px-3 py-2 text-left text-ink-inverse opacity-0 shadow-glass-lg transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100',
+                                            'left-0' => $loop->index < 2,
+                                            'left-1/2 -translate-x-1/2' => $loop->index >= 2 && $loop->remaining >= 2,
+                                            'right-0' => $loop->remaining < 2,
+                                        ])>
+                                            <span class="block">{{ $day['date']->locale('id')->translatedFormat('l, j F') }}{{ $isToday ? ' · hari ini' : '' }}</span>
+                                            <span class="block font-medium">{{ $day['has_session'] ? $rupiah($day['amount']).' · '.$day['reservations'].' reservasi' : 'Tidak ada sesi Omakase' }}</span>
+                                            @if ($day['amount'] > 0)
+                                                <span class="block">DP {{ $short($day['dp']) }} + pelunasan {{ $short($day['amount'] - $day['dp']) }}</span>
+                                            @endif
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ol>
+                            <div class="pointer-events-none absolute inset-x-0 top-0 h-24" aria-hidden="true">
+                                <span class="absolute inset-x-0 border-t-[1.5px] border-dashed border-ink/60" style="bottom: {{ $barHeight($income['average']) }}%"></span>
+                            </div>
+                        </div>
+                        <ul class="mt-2 flex gap-4 text-caption text-ink-secondary" aria-label="Legenda omzet">
+                            <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-espresso" aria-hidden="true"></span>DP</li>
+                            <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-ink-disabled" aria-hidden="true"></span>Pelunasan di tempat</li>
+                        </ul>
                     @endif
                 </section>
             </div>
@@ -221,7 +274,7 @@
 
         <aside class="flex flex-col gap-4">
             {{-- Ringkasan hari ini --}}
-            <section class="{{ $card }}" aria-labelledby="today-title">
+            <section class="{{ $card }}" data-live="today" aria-labelledby="today-title">
                 <div class="flex items-start justify-between gap-2">
                     <h1 id="today-title" class="font-display text-[22px] font-medium leading-tight text-ink">Ringkasan
                         hari ini</h1>
@@ -229,11 +282,19 @@
                         ini</span>
                 </div>
                 <p class="mt-3 text-caption text-ink-secondary">{{ now()->locale('id')->translatedFormat('l, j F') }} ·
-                    Omzet masuk · DP via QRIS (simulasi)</p>
-                <p class="font-serif text-[52px] italic leading-tight text-ink">{{ $rupiah($summary['dp']) }}</p>
+                    Omzet masuk</p>
+                <p class="font-serif text-[52px] italic leading-tight text-ink">{{ $rupiah($summary['income']) }}</p>
                 <dl class="mt-3 flex flex-col gap-2.5 border-t border-line pt-3 text-sm">
                     <div class="flex justify-between gap-2">
-                        <dt class="text-ink-secondary">Sisa dibayar di tempat</dt>
+                        <dt class="text-ink-secondary">DP via QRIS (simulasi)</dt>
+                        <dd class="font-medium text-ink">{{ $rupiah($summary['dp']) }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <dt class="text-ink-secondary">Pelunasan di tempat</dt>
+                        <dd class="font-medium text-ink">{{ $rupiah($summary['income'] - $summary['dp']) }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <dt class="text-ink-secondary">Belum lunas</dt>
                         <dd class="font-medium text-ink">{{ $rupiah($summary['remaining']) }}</dd>
                     </div>
                     <div class="flex justify-between gap-2">
@@ -261,7 +322,7 @@
             </section>
 
             {{-- Reservasi terdekat --}}
-            <section class="{{ $card }}" aria-labelledby="upcoming-title">
+            <section class="{{ $card }}" data-live="upcoming" aria-labelledby="upcoming-title">
                 <div class="flex items-center justify-between gap-2">
                     <h2 id="upcoming-title" class="font-display text-title font-medium text-ink">Reservasi terdekat</h2>
                     <a href="{{ route('admin.reservations.index') }}"
@@ -291,7 +352,7 @@
             </section>
 
             {{-- Aktivitas terbaru --}}
-            <section class="{{ $card }}" aria-labelledby="activity-title">
+            <section class="{{ $card }}" data-live="activity" aria-labelledby="activity-title">
                 <h2 id="activity-title" class="font-display text-title font-medium text-ink">Aktivitas terbaru</h2>
                 @if ($activity->isEmpty())
                     <p class="mt-3 text-sm text-ink-secondary">Belum ada aktivitas.</p>

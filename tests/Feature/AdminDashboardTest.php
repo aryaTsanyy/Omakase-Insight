@@ -55,6 +55,7 @@ test('ringkasan hari ini dihitung dari reservasi terkonfirmasi hari ini', functi
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->assertViewHas('summary', fn (array $today): bool => $today['reservations'] === 2
+            && $today['income'] === 250000
             && $today['dp'] === 187500
             && $today['remaining'] === 125000
             && $today['potential'] === 375000
@@ -62,7 +63,7 @@ test('ringkasan hari ini dihitung dari reservasi terkonfirmasi hari ini', functi
             && $today['seats_capacity'] === 3
             && $today['present'] === 1)
         ->assertViewHas('unpaid', ['count' => 1, 'amount' => 125000])
-        ->assertSeeInOrder(['Rp 187.500', 'Rp 125.000', 'Rp 375.000', '3 dari 3', '1 dari 2']);
+        ->assertSeeInOrder(['Rp 250.000', 'Rp 187.500', 'Rp 62.500', 'Rp 125.000', 'Rp 375.000', '3 dari 3', '1 dari 2']);
 });
 
 test('reservasi terdekat dan aktivitas terbaru memakai data nyata tanpa reservasi batal di daftar', function () {
@@ -102,4 +103,38 @@ test('pengingat muncul untuk jam café besok yang belum diatur dan PIN bawaan', 
         ->assertOk()
         ->assertViewHas('reminders', [])
         ->assertSee('Tidak ada yang perlu ditindaklanjuti.');
+});
+
+test('omzet 7 hari terakhir menjumlahkan DP dan pelunasan, punya total, rata-rata per hari sesi, dan perbandingan', function () {
+    $booking = fn (string $date, int $dp) => Reservation::factory()->omakase(OmakaseSession::factory()->create(['date' => $date]))->create([
+        'status' => Reservation::STATUS_CONFIRMED,
+        'hold_expires_at' => null,
+        'dp_amount' => $dp,
+    ]);
+    $booking('2026-12-06', 62500);
+    $booking('2026-12-05', 200000);
+    $booking('2026-11-28', 900000);
+    OmakaseSession::factory()->create(['date' => '2026-12-08']);
+    OmakaseSession::factory()->create(['date' => '2026-12-09', 'is_closed' => true]);
+
+    $this->actingAsAdminWithPin()
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertViewHas('income', fn (array $income): bool => $income['days']->pluck('amount')->all() === [62500, 0, 0, 0, 0, 0, 250000]
+            && $income['days']->pluck('dp')->all() === [62500, 0, 0, 0, 0, 0, 187500]
+            && $income['total'] === 312500
+            && $income['session_days'] === 3
+            && $income['average'] === 104167
+            && $income['previous'] === 200000)
+        ->assertSeeInOrder(['7 hari terakhir', 'Rp 312.500', 'Naik 56% dari 7 hari sebelumnya', 'Rp 104.167', 'per hari sesi · 3 hari']);
+});
+
+test('omzet tetap tampil rapi saat belum ada sesi', function () {
+    $this->travelTo(Carbon::parse('2027-03-01 09:00'));
+
+    $this->actingAsAdminWithPin()
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('Tidak ada sesi Omakase dalam 7 hari terakhir.')
+        ->assertSee('Belum ada data sebelumnya');
 });

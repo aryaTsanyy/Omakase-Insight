@@ -32,6 +32,7 @@ class AdminDashboard
             'reservations' => $reservations->count(),
             'omakase' => $omakase->count(),
             'cafe' => $reservations->count() - $omakase->count(),
+            'income' => (int) $omakase->sum->paidAmount(),
             'dp' => (int) $omakase->sum('dp_amount'),
             'remaining' => (int) $omakase->where('payment_status', '!=', 'paid')->sum->remainingAmount(),
             'potential' => (int) $omakase->sum('total_amount'),
@@ -163,30 +164,47 @@ class AdminDashboard
         ];
     }
 
-    public function dpPerSessionDay(int $days = 6): Collection
+    public function incomeLastDays(int $days = 7): array
     {
-        $dates = OmakaseSession::query()
-            ->whereDate('date', '<=', today())
-            ->orderByDesc('date')
-            ->pluck('date')
-            ->map(fn (Carbon $date): string => $date->toDateString())
-            ->unique()
-            ->take($days)
-            ->reverse()
-            ->values();
+        $start = today()->subDays($days - 1);
 
-        $amounts = Reservation::query()
+        $reservations = Reservation::query()
             ->where('service_type', Reservation::SERVICE_OMAKASE)
             ->where('status', Reservation::STATUS_CONFIRMED)
-            ->whereBetween('date', [$dates->first() ?? today()->toDateString(), ($dates->last() ?? today()->toDateString()).' 23:59:59'])
-            ->get(['date', 'dp_amount'])
-            ->groupBy(fn (Reservation $reservation): string => $reservation->date->toDateString())
-            ->map(fn (Collection $group): int => (int) $group->sum('dp_amount'));
+            ->whereDate('date', '>=', $start->copy()->subDays($days))
+            ->whereDate('date', '<=', today())
+            ->get();
+        [$current, $previous] = $reservations->partition(fn (Reservation $reservation): bool => $reservation->date->gte($start));
 
-        return $dates->map(fn (string $date): array => [
-            'date' => Carbon::parse($date),
-            'amount' => $amounts->get($date, 0),
-        ]);
+        $byDate = $current->groupBy(fn (Reservation $reservation): string => $reservation->date->toDateString());
+        $sessionDates = OmakaseSession::query()
+            ->whereDate('date', '>=', $start)
+            ->whereDate('date', '<=', today())
+            ->where('is_closed', false)
+            ->pluck('date')
+            ->map(fn (Carbon $date): string => $date->toDateString());
+
+        $perDay = collect(range(0, $days - 1))->map(function (int $offset) use ($start, $byDate, $sessionDates): array {
+            $date = $start->copy()->addDays($offset);
+            $booked = $byDate->get($date->toDateString(), collect());
+
+            return [
+                'date' => $date,
+                'amount' => (int) $booked->sum->paidAmount(),
+                'dp' => (int) $booked->sum('dp_amount'),
+                'reservations' => $booked->count(),
+                'has_session' => $booked->isNotEmpty() || $sessionDates->contains($date->toDateString()),
+            ];
+        });
+        $sessionDays = $perDay->where('has_session', true);
+
+        return [
+            'days' => $perDay,
+            'total' => (int) $perDay->sum('amount'),
+            'average' => (int) round($sessionDays->avg('amount') ?? 0),
+            'session_days' => $sessionDays->count(),
+            'previous' => (int) $previous->sum->paidAmount(),
+        ];
     }
 
     public function reminders(User $admin): array
