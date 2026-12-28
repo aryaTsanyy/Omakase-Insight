@@ -3,7 +3,7 @@
     $isMember = $user && ! $user->isAdmin();
     $isAdmin = $user && $user->isAdmin();
     $bookUrl = $linkTo('site.reservations.create', url('/').'#omakase');
-    $memberPassUrl = $linkTo('site.member.pass', url('/'));
+    $memberPassUrl = route('site.member.pass');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -51,6 +51,10 @@
                         @elseif ($isMember)
                             <span class="hidden size-10 items-center justify-center rounded-full bg-sunken text-sm font-medium text-ink sm:flex" aria-hidden="true">{{ \Illuminate\Support\Str::of($user->name)->explode(' ')->take(2)->map(fn ($part) => mb_substr($part, 0, 1))->implode('') }}</span>
                             <a href="{{ $memberPassUrl }}" class="hidden whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken sm:block">Member Pass</a>
+                            <form method="POST" action="{{ route('logout') }}" class="hidden sm:block">
+                                @csrf
+                                <button type="submit" class="whitespace-nowrap px-2 py-3 text-sm text-ink-secondary transition hover:text-ink">Keluar</button>
+                            </form>
                         @else
                             <a href="{{ route('login') }}" class="hidden whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken sm:block">Masuk Member</a>
                         @endif
@@ -86,6 +90,10 @@
                             <a href="{{ route('admin.dashboard') }}" class="whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken">Dashboard admin</a>
                         @elseif ($isMember)
                             <a href="{{ $memberPassUrl }}" class="whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken">Member Pass</a>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" class="whitespace-nowrap px-2 py-3 text-sm text-ink-secondary transition hover:text-ink">Keluar</button>
+                            </form>
                         @else
                             <a href="{{ route('login') }}" class="whitespace-nowrap rounded-full border border-espresso px-6 py-3 text-sm text-ink transition hover:bg-sunken">Masuk Member</a>
                         @endif
@@ -99,7 +107,13 @@
                     <a href="{{ url('/') }}" class="whitespace-nowrap font-display text-title font-medium text-ink">Omakase Insight</a>
 
                     @if ($isMember)
-                        <a href="{{ $memberPassUrl }}" class="whitespace-nowrap rounded-full border border-line px-4 py-2 text-sm text-ink">Member Pass</a>
+                        <div class="flex items-center gap-2">
+                            <a href="{{ $memberPassUrl }}" class="whitespace-nowrap rounded-full border border-line px-4 py-2 text-sm text-ink">Member Pass</a>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" class="whitespace-nowrap px-2 py-2 text-sm text-ink-secondary transition hover:text-ink">Keluar</button>
+                            </form>
+                        </div>
                     @else
                         <button type="button" @click="open = ! open" :aria-expanded="open.toString()" aria-controls="mobile-menu" class="whitespace-nowrap rounded-full border border-line px-4 py-2 text-sm text-ink">
                             <span x-text="open ? 'Tutup' : 'Menu'">Menu</span>
@@ -132,7 +146,7 @@
             </main>
             {{-- Footer (Figma: Section/Footer). Halaman wizard tidak memakai footer. --}}
             @unless ($wizard)
-            <footer id="visit" class="bg-roast px-6 pb-12 pt-16 lg:px-28 lg:pt-24">
+            <footer id="footer" class="bg-roast px-6 pb-12 pt-16 lg:px-28 lg:pt-24">
                 <div class="mx-auto grid max-w-[1216px] gap-12 sm:grid-cols-2 lg:grid-cols-4 lg:gap-16">
                     <div class="flex flex-col gap-6">
                         <img src="{{ asset('images/brand/logo-badge.svg') }}" alt="Omakase Insight" width="120" height="120" class="size-[120px]">

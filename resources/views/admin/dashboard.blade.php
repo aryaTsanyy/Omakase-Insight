@@ -100,7 +100,7 @@
                         <span class="font-medium text-ink">belum ada</span>
                     @endif
                 </p>
-                <a href="{{ route('admin.reservations.index', ['filter' => 'belum-lunas']) }}"
+                <a href="{{ route('admin.payments.index') }}"
                     class="flex items-center gap-2 rounded-2xl border border-line bg-surface px-[14px] py-[7px] text-label text-ink-secondary shadow-glass transition hover:bg-sunken">
                     <span @class([
                         'size-2 rounded-full',

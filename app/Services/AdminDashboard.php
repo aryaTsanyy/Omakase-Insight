@@ -279,11 +279,7 @@ class AdminDashboard
      */
     private function unpaidQuery(): Builder
     {
-        return Reservation::query()
-            ->where('service_type', Reservation::SERVICE_OMAKASE)
-            ->where('status', Reservation::STATUS_CONFIRMED)
-            ->where('payment_status', '!=', 'paid')
-            ->whereDate('date', '>=', today());
+        return Reservation::query()->unpaidInvoices();
     }
 
     private function rupiah(int $amount): string

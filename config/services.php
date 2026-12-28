@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    // Nomor WhatsApp kafe untuk tombol "WhatsApp us" di homepage, format 628…; kosong = tombol disembunyikan.
+    'whatsapp' => [
+        'number' => env('OMAKASE_WHATSAPP'),
+    ],
+
 ];
