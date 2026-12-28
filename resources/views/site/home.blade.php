@@ -1,28 +1,36 @@
-{{-- Homepage (Arya). Isi tiap section mengikuti Figma page "Page" → "0 · Homepage". --}}
+{{--
+    Homepage (Arya). Urutan section mengikuti Figma page "Page" → "Homepage" (196:7592).
+    Section fitur diisi partial pemiliknya: menu (Jani), jadwal (Rafi), ulasan (Seyla).
+--}}
 <x-site-layout>
-    <section class="mx-auto flex min-h-[70vh] max-w-[1392px] flex-col justify-end px-6 pb-16 pt-24">
-        <p class="text-overline font-bold uppercase text-ink-secondary">Coffee &amp; share insight</p>
-        <h1 class="mt-4 font-display text-h1 font-light text-ink sm:text-hero">Omakase Insight</h1>
-        <p class="mt-6 max-w-xl text-lg font-light text-ink-secondary">A small coffee room for eight.</p>
+    @include('site.home._hero')
+    @include('site.home._pause')
+    @include('site.home._two-ways')
+
+    {{-- Everyday menu (Jani) --}}
+    <section id="cafe" class="scroll-mt-20 px-4 py-16 sm:px-6 lg:py-28">
+        @include('site.menu._home')
     </section>
 
-    {{-- Coffee & Menu (Jani): di-render di section #cafe agar sesuai navigasi "Café & menu", dengan menjaga anchor #omakase untuk kompatibilitas wizard/link lain. --}}
-    <section id="cafe" class="scroll-mt-24 border-t border-line px-6 py-16">
-        @includeIf('site.menu._home')
+    {{-- Omakase: setlist musim ini (Jani) + jadwal sesi (Rafi) --}}
+    <section id="omakase" class="scroll-mt-20 bg-roast px-4 py-16 text-roast-text sm:px-6 lg:py-28">
+        <div class="mx-auto flex max-w-[1216px] flex-col gap-16 lg:gap-20">
+            @include('site.home._omakase-intro')
+            @includeIf('site.menu._omakase')
+            <div id="schedule" class="scroll-mt-28">
+                @include('site.schedule._home')
+            </div>
+        </div>
     </section>
 
-    {{-- Jadwal & Sesi (Rafi): partial site/schedule/_home.blade.php --}}
-    <section id="schedule" class="scroll-mt-24 border-t border-line px-6 py-16">
-        @includeIf('site.schedule._home')
-    </section>
+    @include('site.home._work-here')
+    @include('site.home._cards')
+    @include('site.home._rules')
 
-    {{-- Anchor #omakase dipertahankan untuk kompatibilitas tautan reservasi/external agar tetap mendarat mulus ke area menu --}}
-    <section id="omakase" class="scroll-mt-24"></section>
+    {{-- Ulasan (Seyla) --}}
+    @include('site.reviews._home')
 
-    {{-- Ulasan (Seyla): partial site/reviews/_home.blade.php --}}
-    <section id="reviews" class="scroll-mt-24 border-t border-line px-6 py-16">
-        @includeIf('site.reviews._home')
-    </section>
-
-    <section id="work-here" class="scroll-mt-24 border-t border-line px-6 py-16"></section>
+    @include('site.home._room')
+    @include('site.home._find-us')
+    @include('site.home._closing')
 </x-site-layout>
