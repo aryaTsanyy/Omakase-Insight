@@ -14,19 +14,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
-/**
- * Data Tamu (Figma page "Admin": 10 Data Tamu 128:3332, 10b Jadikan member 154:4221, 10c Member dibuat 154:4378,
- * 10d kosong 157:5160). Guests come from the reservation wizard; the admin reads them, edits the notes
- * and turns a guest with a present visit into a member account ("Jadikan member").
- */
 class GuestController extends Controller
 {
-    /** Rows per page (the Figma panel fits 6). */
     public const PER_PAGE = 6;
 
-    /**
-     * List with filter chips and search; the detail panel shows the first guest of the page.
-     */
     public function index(GuestIndexRequest $request): View
     {
         $data = $this->listData($request);
@@ -37,9 +28,6 @@ class GuestController extends Controller
         ]);
     }
 
-    /**
-     * Same list with one guest open in the detail panel.
-     */
     public function show(GuestIndexRequest $request, Guest $guest): View
     {
         return view('admin.guests.index', $this->listData($request) + [
@@ -47,9 +35,6 @@ class GuestController extends Controller
         ]);
     }
 
-    /**
-     * "Ubah catatan": job, drink preferences and background notes.
-     */
     public function update(GuestNotesRequest $request, Guest $guest): RedirectResponse
     {
         $guest->update($request->guestData());
@@ -57,16 +42,13 @@ class GuestController extends Controller
         return $this->backToDetail($guest, 'Catatan '.$guest->name.' disimpan.');
     }
 
-    /**
-     * "Buat akun member": create the member account, link it to the guest and mail the set-password link.
-     */
     public function makeMember(MakeMemberRequest $request, Guest $guest): RedirectResponse
     {
         $member = DB::transaction(function () use ($request, $guest): User {
             $member = User::create([
                 'name' => $request->validated('name'),
                 'email' => $request->validated('email'),
-                'password' => null,
+                'password' => User::TEMPORARY_PASSWORD,
                 'role' => User::ROLE_MEMBER,
                 'phone' => Guest::normalizePhone($request->validated('phone')),
                 'member_number' => User::nextMemberNumber(),
@@ -85,16 +67,9 @@ class GuestController extends Controller
             return $member;
         });
 
-        $member->sendSetPasswordLink();
-
-        return $this->backToDetail($guest, 'Akun member '.$member->name.' dibuat');
+        return $this->backToDetail($guest, 'Akun member '.$member->name.' dibuat. Sandi sementara: '.User::TEMPORARY_PASSWORD);
     }
 
-    /**
-     * Rows, chips and counts for the list.
-     *
-     * @return array<string, mixed>
-     */
     private function listData(GuestIndexRequest $request): array
     {
         $filter = $request->filter();
@@ -119,28 +94,16 @@ class GuestController extends Controller
         ];
     }
 
-    /**
-     * Search by guest name, WhatsApp number or reservation code ("kode pass").
-     *
-     * @param  Builder<Guest>  $query
-     */
     private function search(Builder $query, string $search): void
     {
         $digits = Guest::normalizePhone($search);
 
-        $query->where(function (Builder $query) use ($search, $digits): void {
-            $query->where('name', 'like', '%'.$search.'%')
-                ->orWhereHas('reservations', fn (Builder $reservations) => $reservations->where('code', 'like', '%'.strtoupper($search).'%'));
-
-            if (strlen($digits) >= 4) {
-                $query->orWhere('phone', 'like', '%'.$digits.'%');
-            }
-        });
+        $query->where(fn (Builder $query) => $query
+            ->whereLike('name', "%{$search}%")
+            ->orWhereHas('reservations', fn (Builder $reservations) => $reservations->whereLike('code', '%'.strtoupper($search).'%'))
+            ->when(strlen($digits) >= 4, fn (Builder $query) => $query->orWhereLike('phone', "%{$digits}%")));
     }
 
-    /**
-     * Stats, the member account and the 3 latest reservations for the detail panel.
-     */
     private function loadDetail(Guest $guest): Guest
     {
         $guest->loadMissing('user');
@@ -150,7 +113,7 @@ class GuestController extends Controller
         }
 
         return $guest->setRelation('latestReservations', $guest->reservations()
-            // Lapsed holds never became a reservation, so they are left out.
+            // Hold yang sudah habis waktunya tidak ditampilkan.
             ->where(fn (Builder $query) => $query->where('status', '!=', Reservation::STATUS_HOLD)->orWhere('hold_expires_at', '>', now()))
             ->where('status', '!=', Reservation::STATUS_EXPIRED)
             ->latest('date')
@@ -159,9 +122,6 @@ class GuestController extends Controller
             ->get());
     }
 
-    /**
-     * Back to this guest's detail, keeping the list filter the admin came from.
-     */
     private function backToDetail(Guest $guest, string $message): RedirectResponse
     {
         $keep = array_filter(request()->only(['filter', 'q', 'page']), 'filled');

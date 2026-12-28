@@ -4,13 +4,7 @@ use App\Models\Guest;
 use App\Models\Reservation;
 use App\Models\Review;
 use App\Models\User;
-use App\Notifications\SetPasswordNotification;
-use Illuminate\Support\Facades\Notification;
-
-/*
-| Kelola Membership (Arya, feat/user): daftar per tab, ubah data dan tier, nonaktifkan/aktifkan,
-| kirim ulang tautan, hapus akun tanpa ulasan, dan API GET /api/members tanpa data pribadi.
-*/
+use Illuminate\Support\Facades\Hash;
 
 /**
  * Member account linked to a guest record with the given number of present visits.
@@ -32,7 +26,7 @@ test('kelola membership hanya untuk admin yang sudah memasukkan PIN', function (
 
 test('tab aktif dan dinonaktifkan memisahkan member, admin tidak ikut', function () {
     memberWithGuest(['name' => 'Bima Saputra'], presentVisits: 2);
-    User::factory()->withoutPassword()->create(['name' => 'Kirana Dewi']);
+    User::factory()->temporaryPassword()->create(['name' => 'Kirana Dewi']);
     User::factory()->inactive()->create(['name' => 'Rara Anggraini']);
     $admin = User::factory()->admin()->create(['name' => 'Owner Omakase']);
 
@@ -40,7 +34,7 @@ test('tab aktif dan dinonaktifkan memisahkan member, admin tidak ikut', function
         ->get(route('admin.members.index'))
         ->assertOk()
         ->assertSee('Bima Saputra')
-        ->assertSee('Baru · belum atur sandi')
+        ->assertSee('Baru · belum ganti sandi')
         ->assertDontSee('Rara Anggraini')
         ->assertSee('2 member aktif · 1 dinonaktifkan');
 
@@ -115,20 +109,20 @@ test('nonaktifkan akun menolak login tanpa membatalkan reservasi, lalu bisa diak
     expect($member->fresh()->is_active)->toBeTrue();
 });
 
-test('kirim ulang tautan hanya untuk member yang belum atur kata sandi', function () {
-    Notification::fake();
-    $newMember = User::factory()->withoutPassword()->create();
-    $member = User::factory()->create();
+test('sandi sementara hanya dipasang untuk akun yang belum punya kata sandi', function () {
+    $oldMember = User::factory()->withoutPassword()->create();
+    $member = User::factory()->create(['password' => 'kopi-pagi-123']);
 
     $this->actingAsAdminWithPin()
-        ->post(route('admin.members.resend-link', $newMember))
-        ->assertSessionHas('success', 'Tautan atur kata sandi dikirim ulang ke '.$newMember->email);
-    Notification::assertSentTo($newMember, SetPasswordNotification::class);
+        ->post(route('admin.members.temporary-password', $oldMember))
+        ->assertSessionHas('success', 'Sandi sementara '.$oldMember->name.': password');
+    expect($oldMember->fresh()->mustChangePassword())->toBeTrue()
+        ->and(Hash::check('password', $oldMember->fresh()->password))->toBeTrue();
 
     $this->actingAsAdminWithPin()
-        ->post(route('admin.members.resend-link', $member))
+        ->post(route('admin.members.temporary-password', $member))
         ->assertSessionHasErrors('member');
-    Notification::assertNotSentTo($member, SetPasswordNotification::class);
+    expect(Hash::check('kopi-pagi-123', $member->fresh()->password))->toBeTrue();
 });
 
 test('hapus akun hanya tanpa ulasan, data tamu tetap ada', function () {

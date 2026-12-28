@@ -8,8 +8,10 @@ use App\Models\OmakaseSession;
 use App\Models\Reservation;
 use App\Models\Seat;
 use App\Models\User;
+use Database\Seeders\SeatSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Testing\TestResponse;
 
 uses(RefreshDatabase::class);
 
@@ -560,4 +562,81 @@ test('API cafe-hours tetap berjalan saat dipanggil tanpa parameter tanggal', fun
         ->assertOk()
         ->assertJsonPath('data.date', '2026-11-20')
         ->assertJsonPath('data.is_closed', false);
+});
+function simpanSesi(string $date, string $time, array $extra = []): TestResponse
+{
+    return test()->actingAs(User::factory()->admin()->create())
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->post(route('admin.schedule.store'), ['date' => $date, 'start_time' => $time, 'brewer_name' => 'Raka', 'shared_topic' => 'Topik bebas', ...$extra]);
+}
+
+test('sesi mendadak dengan jam bebas langsung bisa dipesan tamu', function (): void {
+    $this->seed(SeatSeeder::class);
+    $this->travelTo(Carbon::parse('2026-12-28 16:30'));
+    OmakaseSession::factory()->create(['date' => '2026-12-28', 'start_time' => '15:00:00', 'duration_minutes' => 75]);
+
+    simpanSesi('2026-12-28', '16:58')->assertSessionHasNoErrors();
+    $session = OmakaseSession::where('start_time', '16:58:00')->firstOrFail();
+
+    $this->get(route('admin.schedule.index'))->assertSee('16:58');
+    $this->get(route('site.reservations.create'))->assertSee('16:58')->assertSee('Afternoon');
+    $this->get(route('site.reservations.seats', $session))->assertOk()->assertSee('16:58');
+    $this->getJson(route('site.live'))
+        ->assertJsonPath('bar', ['free' => 3, 'total' => 3, 'text' => 'Next omakase sitting: today, 16:58.']);
+
+    $reservation = Reservation::factory()->omakase($session)->create(['status' => Reservation::STATUS_CONFIRMED]);
+    expect($reservation->endsAt()->format('H:i'))->toBe('18:13')
+        ->and($reservation->canBeCancelledByGuest())->toBeFalse();
+
+    $this->travelTo(Carbon::parse('2026-12-28 17:05'));
+    $this->getJson(route('site.live'))->assertJsonPath('bar.text', 'The 16:58 omakase sitting is in session.');
+});
+
+test('jam sesi yang bertumpuk dengan sesi lain ditolak', function (string $time, bool $isValid): void {
+    $this->travelTo(Carbon::parse('2026-12-28 09:00'));
+    OmakaseSession::factory()->create(['date' => '2026-12-29', 'start_time' => '15:00:00', 'duration_minutes' => 75]);
+
+    $response = simpanSesi('2026-12-29', $time);
+
+    $isValid
+        ? $response->assertSessionHasNoErrors()
+        : $response->assertSessionHasErrors(['start_time' => 'Bentrok dengan sesi 15:00–16:15. Pilih jam lain.']);
+})->with([
+    'ekor sesi lama' => ['16:14', false],
+    'menabrak awal sesi' => ['13:46', false],
+    'tepat setelah selesai' => ['16:15', true],
+    'tepat sebelum mulai' => ['13:45', true],
+]);
+
+test('jam sesi yang tidak masuk akal ditolak', function (string $date, string $time): void {
+    $this->travelTo(Carbon::parse('2026-12-28 17:00'));
+
+    simpanSesi($date, $time)->assertSessionHasErrors('start_time');
+    expect(OmakaseSession::count())->toBe(0);
+})->with([
+    'bukan jam' => ['2026-12-29', '25:10'],
+    'teks' => ['2026-12-29', 'sore'],
+    'sudah selesai hari ini' => ['2026-12-28', '15:00'],
+    'melewati tengah malam' => ['2026-12-29', '23:30'],
+]);
+
+test('sesi yang sedang berjalan hari ini masih boleh ditambahkan', function (): void {
+    $this->travelTo(Carbon::parse('2026-12-28 17:00'));
+
+    simpanSesi('2026-12-28', '16:58')->assertSessionHasNoErrors();
+});
+
+test('admin mengubah jam sesi ke jam bebas tanpa dianggap bentrok dengan dirinya sendiri', function (): void {
+    $this->travelTo(Carbon::parse('2026-12-28 09:00'));
+    $session = OmakaseSession::factory()->create(['date' => '2026-12-29', 'start_time' => '15:00:00', 'duration_minutes' => 75]);
+    OmakaseSession::factory()->create(['date' => '2026-12-29', 'start_time' => '18:00:00', 'duration_minutes' => 75]);
+
+    $update = fn (string $time) => $this->actingAs(User::factory()->admin()->create())
+        ->withSession(['admin_pin_verified_at' => now()])
+        ->put(route('admin.schedule.update', $session), ['date' => '2026-12-29', 'start_time' => $time, 'brewer_name' => 'Raka', 'shared_topic' => 'Topik']);
+
+    $update('15:20')->assertSessionHasNoErrors();
+    expect($session->fresh()->start_time)->toBe('15:20:00');
+
+    $update('17:30')->assertSessionHasErrors('start_time');
 });

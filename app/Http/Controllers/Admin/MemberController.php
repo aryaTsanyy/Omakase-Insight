@@ -13,20 +13,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
-/**
- * Kelola Membership (Figma page "Admin": 13 Kelola Membership 154:4643, 13b Konfirmasi nonaktifkan 155:4505,
- * 13c Akun dinonaktifkan 157:6041). Member accounts are created from Data Tamu ("Jadikan member");
- * here the admin reads them, edits the data and tier, switches access off/on, resends the set-password
- * link and deletes an account that has no reviews.
- */
 class MemberController extends Controller
 {
-    /** Rows per page (the Figma panel fits 6 like Data Tamu). */
     public const PER_PAGE = 6;
 
-    /**
-     * List of one tab; the detail panel shows the first member of the page.
-     */
     public function index(MemberIndexRequest $request): View
     {
         $data = $this->listData($request);
@@ -37,9 +27,6 @@ class MemberController extends Controller
         ]);
     }
 
-    /**
-     * Same list with one member open in the detail panel (also when the member is in the other tab).
-     */
     public function show(MemberIndexRequest $request, User $member): View
     {
         return view('admin.members.index', $this->listData($request) + [
@@ -47,9 +34,6 @@ class MemberController extends Controller
         ]);
     }
 
-    /**
-     * "Ubah data": name, email, WhatsApp and tier; the linked guest record follows.
-     */
     public function update(MemberRequest $request, User $member): RedirectResponse
     {
         DB::transaction(function () use ($request, $member): void {
@@ -60,10 +44,6 @@ class MemberController extends Controller
         return $this->backToDetail($member, 'Data '.$member->name.' disimpan.');
     }
 
-    /**
-     * "Nonaktifkan akun" / "Aktifkan kembali" (also the "Urungkan" of the toast).
-     * Reservations already made stay as they are.
-     */
     public function toggleActive(User $member): RedirectResponse
     {
         $member->update(['is_active' => ! $member->is_active]);
@@ -75,24 +55,19 @@ class MemberController extends Controller
         );
     }
 
-    /**
-     * "Kirim ulang tautan": a fresh set-password link while the member has not chosen a password.
-     */
-    public function resendLink(User $member): RedirectResponse
+    // Untuk akun lama yang dibuat sebelum ada sandi sementara.
+    public function setTemporaryPassword(User $member): RedirectResponse
     {
-        if ($member->hasSetPassword()) {
-            return $this->backToDetail($member, error: $member->name.' sudah mengatur kata sandi. Untuk lupa kata sandi, member memakai Lupa kata sandi di halaman masuk.');
+        if ($member->password !== null) {
+            return $this->backToDetail($member, error: $member->name.' sudah punya kata sandi.');
         }
 
-        $member->sendSetPasswordLink();
+        $member->update(['password' => User::TEMPORARY_PASSWORD]);
 
-        return $this->backToDetail($member, 'Tautan atur kata sandi dikirim ulang ke '.$member->email);
+        return $this->backToDetail($member, 'Sandi sementara '.$member->name.': '.User::TEMPORARY_PASSWORD);
     }
 
-    /**
-     * "Hapus akun": only without reviews (reviews are deleted with the account); the guest data and
-     * reservations stay in Data Tamu. With reviews the admin deactivates instead.
-     */
+    // Ulasan ikut terhapus bersama akun, jadi member yang punya ulasan hanya bisa dinonaktifkan.
     public function destroy(User $member): RedirectResponse
     {
         if ($member->reviews()->exists()) {
@@ -106,11 +81,6 @@ class MemberController extends Controller
             ->with('success', 'Akun member '.$member->name.' dihapus. Data tamunya tetap ada di Data tamu.');
     }
 
-    /**
-     * Rows and counts for the list.
-     *
-     * @return array<string, mixed>
-     */
     private function listData(MemberIndexRequest $request): array
     {
         $tab = $request->tab();
@@ -136,29 +106,17 @@ class MemberController extends Controller
         ];
     }
 
-    /**
-     * Search by name, email, member number or WhatsApp number.
-     *
-     * @param  Builder<User>  $query
-     */
     private function search(Builder $query, string $search): void
     {
         $digits = Guest::normalizePhone($search);
 
-        $query->where(function (Builder $query) use ($search, $digits): void {
-            $query->where('name', 'like', '%'.$search.'%')
-                ->orWhere('email', 'like', '%'.$search.'%')
-                ->orWhere('member_number', 'like', '%'.strtoupper($search).'%');
-
-            if (strlen($digits) >= 4) {
-                $query->orWhere('phone', 'like', '%'.$digits.'%');
-            }
-        });
+        $query->where(fn (Builder $query) => $query
+            ->whereLike('name', "%{$search}%")
+            ->orWhereLike('email', "%{$search}%")
+            ->orWhereLike('member_number', '%'.strtoupper($search).'%')
+            ->when(strlen($digits) >= 4, fn (Builder $query) => $query->orWhereLike('phone', "%{$digits}%")));
     }
 
-    /**
-     * Stats, guest record and the next upcoming reservation (named in the deactivate dialog).
-     */
     private function loadDetail(User $member): User
     {
         $member = User::members()->withVisitStats()->with('guest')->withCount('reviews')->findOrFail($member->getKey());
@@ -171,9 +129,6 @@ class MemberController extends Controller
             ->first());
     }
 
-    /**
-     * Back to this member's detail, keeping the tab the admin came from.
-     */
     private function backToDetail(User $member, ?string $success = null, ?string $error = null, bool $undo = false): RedirectResponse
     {
         $keep = array_filter(request()->only(['tab', 'q', 'page']), 'filled');

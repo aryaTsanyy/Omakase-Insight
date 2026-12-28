@@ -1,14 +1,12 @@
-{{--
-    Kelola Membership admin (Figma: "Admin / 13 Kelola Membership" 154:4643, dialog nonaktifkan 155:4505,
-    toast akun dinonaktifkan 157:6041). Panel kanan = detail member terpilih ($selected).
---}}
+{{-- Kelola Membership admin --}}
 @use('App\Models\Guest')
+@use('App\Models\User')
 @php
     $columns = ['Member' => 'w-[34%]', 'Sejak' => 'w-[20%]', 'Kunjungan' => 'w-[18%]', 'Status' => 'w-[28%]'];
     $query = $keep ? '?'.http_build_query($keep) : '';
     $statusLabel = fn ($member): string => match (true) {
         ! $member->is_active => 'Dinonaktifkan',
-        ! $member->hasSetPassword() => 'Baru · belum atur sandi',
+        ! $member->hasSetPassword() => 'Baru · belum ganti sandi',
         default => 'Aktif',
     };
 @endphp
@@ -118,7 +116,6 @@
         @if ($selected)
             @php
                 $firstName = \Illuminate\Support\Str::before($selected->name, ' ');
-                $linkSentAt = $selected->hasSetPassword() ? null : $selected->setPasswordLinkSentAt();
                 $reopen = old('_dialog');
                 $next = $selected->nextReservation;
             @endphp
@@ -155,10 +152,11 @@
                         'Nomor member' => $selected->member_number ?? '—',
                         'Tier' => $selected->tier ?: '—',
                         'Status' => $selected->is_active ? 'Aktif' : 'Dinonaktifkan',
-                        'Kata sandi' => $selected->hasSetPassword() ? 'Sudah diatur' : 'Belum diatur',
-                        'Tautan atur kata sandi' => $selected->hasSetPassword()
-                            ? '—'
-                            : ($linkSentAt ? 'Dikirim '.$linkSentAt->locale('id')->translatedFormat('j M, H:i') : 'Belum dikirim'),
+                        'Kata sandi' => match (true) {
+                            $selected->hasSetPassword() => 'Sudah diatur',
+                            $selected->password !== null => 'Sementara: '.User::TEMPORARY_PASSWORD,
+                            default => 'Belum ada',
+                        },
                     ] as $label => $value)
                         <div class="flex items-center justify-between gap-4 text-sm">
                             <span class="text-ink-secondary">{{ $label }}</span>
@@ -168,12 +166,12 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                    @unless ($selected->hasSetPassword())
-                        <form method="POST" action="{{ route('admin.members.resend-link', $selected).$query }}">
+                    @if ($selected->password === null)
+                        <form method="POST" action="{{ route('admin.members.temporary-password', $selected).$query }}">
                             @csrf
-                            <button type="submit" class="rounded-xl border border-espresso px-4 py-[10px] text-label font-medium text-ink transition hover:bg-sunken">Kirim ulang tautan</button>
+                            <button type="submit" class="rounded-xl border border-espresso px-4 py-[10px] text-label font-medium text-ink transition hover:bg-sunken">Pasang sandi sementara</button>
                         </form>
-                    @endunless
+                    @endif
                     @if ($selected->guest)
                         <a href="{{ route('admin.guests.show', $selected->guest) }}" class="rounded-xl border border-espresso px-4 py-[10px] text-label font-medium text-ink transition hover:bg-sunken">Lihat di Data tamu</a>
                     @endif
@@ -263,7 +261,7 @@
         @endif
     </div>
 
-    {{-- Toast (157:6279): setelah nonaktifkan/aktifkan ada tombol Urungkan --}}
+    {{-- Toast --}}
     <x-admin.toast>
         @if (session('undo_toggle') && $selected?->getKey() === session('undo_toggle'))
             <x-slot:action>

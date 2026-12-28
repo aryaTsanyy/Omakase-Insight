@@ -1,11 +1,6 @@
 <?php
 
-/*
-| Manajemen User admin (Arya, branch feat/user). Tidak ada register publik: akun member dibuat admin
-| dari Data Tamu ("Jadikan member"), lalu member mengatur kata sandi pertama lewat tautan email.
-| URL /admin/guests (Data Tamu) dan /admin/members (Kelola Membership), nama route admin.guests.* dan
-| admin.members.*. Hanya admin yang sudah memasukkan PIN. {member} hanya cocok dengan akun member (admin = 404).
-*/
+// {member} hanya cocok dengan akun member, jadi akun admin menghasilkan 404.
 
 use App\Http\Controllers\Admin\GuestController;
 use App\Http\Controllers\Admin\MemberController;
@@ -19,18 +14,18 @@ Route::middleware(['auth', 'admin', 'pin'])
     ->name('admin.')
     ->group(function () {
         Route::controller(GuestController::class)->prefix('guests')->name('guests.')->group(function () {
-            Route::get('/', 'index')->name('index');                              // Data Tamu + filter + cari
-            Route::get('{guest}', 'show')->name('show');                          // Panel detail tamu
-            Route::patch('{guest}', 'update')->name('update');                    // Ubah catatan
-            Route::post('{guest}/member', 'makeMember')->name('make-member');     // Jadikan member
+            Route::get('/', 'index')->name('index');
+            Route::get('{guest}', 'show')->name('show');
+            Route::patch('{guest}', 'update')->name('update');
+            Route::post('{guest}/member', 'makeMember')->name('make-member');
         });
 
         Route::controller(MemberController::class)->prefix('members')->name('members.')->group(function () {
-            Route::get('/', 'index')->name('index');                              // Kelola membership + tab
-            Route::get('{member}', 'show')->name('show');                         // Panel detail member
-            Route::patch('{member}', 'update')->name('update');                   // Ubah data + tier
-            Route::patch('{member}/active', 'toggleActive')->name('toggle-active'); // Nonaktifkan / aktifkan
-            Route::post('{member}/password-link', 'resendLink')->name('resend-link'); // Kirim ulang tautan
-            Route::delete('{member}', 'destroy')->name('destroy');                // Hapus akun tanpa ulasan
+            Route::get('/', 'index')->name('index');
+            Route::get('{member}', 'show')->name('show');
+            Route::patch('{member}', 'update')->name('update');
+            Route::patch('{member}/active', 'toggleActive')->name('toggle-active');
+            Route::post('{member}/temporary-password', 'setTemporaryPassword')->name('temporary-password');
+            Route::delete('{member}', 'destroy')->name('destroy');
         });
     });

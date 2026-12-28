@@ -7,21 +7,10 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
-/**
- * @extends Factory<User>
- */
 class UserFactory extends Factory
 {
-    /**
-     * The current password being used by the factory.
-     */
     protected static ?string $password;
 
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
         return [
@@ -39,9 +28,6 @@ class UserFactory extends Factory
         ];
     }
 
-    /**
-     * Indicate that the user is the owner/admin with the default PIN 000000.
-     */
     public function admin(): static
     {
         return $this->state(fn (array $attributes) => [
@@ -55,9 +41,14 @@ class UserFactory extends Factory
         ]);
     }
 
-    /**
-     * Indicate that the member account was created by the admin but has no password yet.
-     */
+    public function temporaryPassword(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'password' => User::TEMPORARY_PASSWORD,
+            'password_set_at' => null,
+        ]);
+    }
+
     public function withoutPassword(): static
     {
         return $this->state(fn (array $attributes) => [
@@ -66,23 +57,10 @@ class UserFactory extends Factory
         ]);
     }
 
-    /**
-     * Indicate that the account was deactivated by the owner.
-     */
     public function inactive(): static
     {
         return $this->state(fn (array $attributes) => [
             'is_active' => false,
-        ]);
-    }
-
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
-    public function unverified(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
         ]);
     }
 }

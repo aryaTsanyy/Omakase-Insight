@@ -1,10 +1,7 @@
-{{--
-    Data Tamu admin (Figma: "Admin / 10 Data Tamu" 128:3332, kosong 157:5160).
-    Panel kanan = detail tamu terpilih ($selected), termasuk tombol Jadikan member (10b, 154:4221) dan
-    kotak "Member aktif sejak …" setelah akun dibuat (10c, 154:4378).
---}}
+{{-- Data Tamu admin --}}
 @use('App\Models\Guest')
 @use('App\Models\Reservation')
+@use('App\Models\User')
 @php
     $columns = ['Tamu' => 'w-[34%]', 'Pekerjaan' => 'w-[30%]', 'Kunjungan' => 'w-[14%]', 'Terakhir' => 'w-[22%]'];
     $query = $keep ? '?'.http_build_query($keep) : '';
@@ -179,7 +176,7 @@
                     @if ($member)
                         <div>
                             <p class="text-label font-medium text-ink">Member {{ $member->is_active ? 'aktif' : 'nonaktif' }} sejak {{ $member->created_at->locale('id')->translatedFormat('j M') }}</p>
-                            <p class="text-caption text-ink-secondary">{{ $member->hasSetPassword() ? 'Kata sandi sudah diatur' : 'Tautan atur sandi sudah dikirim' }}</p>
+                            <p class="text-caption text-ink-secondary">{{ $member->hasSetPassword() ? 'Kata sandi sudah diatur' : 'Masih memakai sandi sementara' }}</p>
                         </div>
                         @if (Route::has('admin.members.show'))
                             <a href="{{ route('admin.members.show', $member) }}" class="rounded-xl bg-espresso px-[14px] py-[9px] text-label font-medium text-ink-inverse transition hover:opacity-90">Kelola ›</a>
@@ -212,7 +209,7 @@
             {{-- Dialog / Jadikan member (154:4341) --}}
             @if ($selected->canBecomeMember())
                 <x-admin.dialog name="make-member" :title="'Jadikan '.$selected->name.' member?'" :show="$reopen === 'make-member'">
-                    <p class="mt-3 text-sm text-ink-secondary">Data diambil dari Data tamu. Akun langsung aktif dan tamu menerima tautan atur kata sandi lewat email.</p>
+                    <p class="mt-3 text-sm text-ink-secondary">Data diambil dari Data tamu. Akun langsung aktif. Member masuk dengan email ini dan sandi sementara <strong class="font-medium text-ink">{{ User::TEMPORARY_PASSWORD }}</strong>, lalu diminta menggantinya saat login pertama.</p>
 
                     <form method="POST" action="{{ route('admin.guests.make-member', $selected).$query }}" class="mt-4 flex flex-col gap-4" novalidate>
                         @csrf
@@ -227,7 +224,7 @@
                             @include('admin.guests._field', ['name' => 'name', 'label' => 'Nama lengkap', 'value' => $selected->name, 'required' => true, 'maxlength' => 100])
                             @include('admin.guests._field', ['name' => 'phone', 'label' => 'Nomor WhatsApp', 'value' => Guest::phoneLabel($selected->phone), 'required' => true, 'inputmode' => 'tel'])
                         </div>
-                        @include('admin.guests._field', ['name' => 'email', 'label' => 'Email (untuk tautan atur kata sandi)', 'value' => $selected->email, 'type' => 'email', 'required' => true, 'maxlength' => 255])
+                        @include('admin.guests._field', ['name' => 'email', 'label' => 'Email (untuk masuk)', 'value' => $selected->email, 'type' => 'email', 'required' => true, 'maxlength' => 255])
                         <div class="grid gap-4 sm:grid-cols-2">
                             @include('admin.guests._field', ['name' => 'background', 'label' => 'Pekerjaan', 'value' => $selected->background, 'maxlength' => 255])
                             @include('admin.guests._field', ['name' => 'preferences', 'label' => 'Preferensi minuman', 'value' => implode(', ', $selected->preferences ?? []), 'maxlength' => 200, 'placeholder' => 'Pisahkan dengan koma'])

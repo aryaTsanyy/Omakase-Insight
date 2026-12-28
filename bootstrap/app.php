@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsurePinVerified;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Foundation\Application;
@@ -16,6 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Server hosting (Vercel) meneruskan HTTPS lewat proxy; tanpa ini tautan CSS/JS menjadi http://.
+        $middleware->trustProxies(at: '*');
+
+        $middleware->web(append: EnsurePasswordChanged::class);
+
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
             'pin' => EnsurePinVerified::class,

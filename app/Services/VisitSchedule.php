@@ -10,31 +10,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-/**
- * Data for wizard step 01 (Visit & Schedule), one page for both services (Figma "01 Visit & Schedule" and
- * "01 Visit & Schedule (Daily café)", switched with a 250 ms dissolve). Both panels are rendered at once so the
- * guest can switch without loading a page; the query string (month, date, start, hours) applies to the active one.
- */
+// Panel Omakase dan Daily café dirender sekaligus, jadi pindah panel tanpa memuat halaman.
 class VisitSchedule
 {
     public const OMAKASE = 'omakase';
 
     public const CAFE = 'cafe';
 
-    /** Minutes between the Daily café start times. */
     private const START_STEP_MINUTES = 30;
 
-    /** Indonesian day names for the opening hours caption, ISO weekday 1 = Senin. */
     private const DAY_NAMES = [1 => 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
-    /** Batch labels by start time (Figma: Morning, Noon, Afternoon). */
-    private const BATCH_NAMES = ['10:00:00' => 'Morning', '12:30:00' => 'Noon', '15:00:00' => 'Afternoon'];
-
-    /**
-     * View data for the step 01 page with $type active.
-     *
-     * @return array{type: string, omakase: array<string, mixed>, cafe: array<string, mixed>}
-     */
     public function page(Request $request, string $type): array
     {
         return [
@@ -44,12 +30,6 @@ class VisitSchedule
         ];
     }
 
-    /**
-     * Omakase panel: upcoming open sessions of the shown month, grouped by day, each day with its batches.
-     *
-     * @param  array<string, mixed>  $query
-     * @return array{month: Carbon, sessionDates: Collection<int, string>, selectedDate: ?string, batchesByDate: array<string, list<array<string, mixed>>>, dateLabels: array<string, string>}
-     */
     public function omakase(array $query): array
     {
         $firstSessionDate = OmakaseSession::query()
@@ -64,7 +44,7 @@ class VisitSchedule
             ->orderBy('date')
             ->orderBy('start_time')
             ->get()
-            ->reject(fn (OmakaseSession $session): bool => Carbon::parse($session->date->toDateString().' '.$session->start_time)->isPast())
+            ->reject(fn (OmakaseSession $session): bool => $session->startsAt()->isPast())
             ->groupBy(fn (OmakaseSession $session): string => $session->date->toDateString());
 
         $batchesByDate = $sessions->map(fn (Collection $daySessions): array => $daySessions->values()
@@ -72,7 +52,7 @@ class VisitSchedule
                 'id' => $session->id,
                 'url' => route('site.reservations.seats', $session),
                 'time' => substr($session->start_time, 0, 5),
-                'name' => self::BATCH_NAMES[$session->start_time] ?? 'Batch',
+                'name' => $this->batchName($session->startsAt()->hour),
                 'batch' => $index + 1,
                 'topic' => $session->shared_topic ?? 'Akan diumumkan',
                 'brewer' => $session->brewer_name ?? '—',
@@ -90,13 +70,6 @@ class VisitSchedule
         ];
     }
 
-    /**
-     * Daily café panel: open days of the shown month, each with its start times (every 30 minutes) and the longest
-     * duration that still fits before closing.
-     *
-     * @param  array<string, mixed>  $query
-     * @return array{month: Carbon, openDates: Collection<int, string>, selectedDate: ?string, startTimesByDate: array<string, list<array{time: string, maxHours: int}>>, dateLabels: array<string, string>, selectedStart: string, selectedHours: int, hoursCaption: string}
-     */
     public function cafe(array $query): array
     {
         $month = $this->month($query);
@@ -126,12 +99,16 @@ class VisitSchedule
         ];
     }
 
-    /**
-     * The shown month: ?month=2026-12, else the month of ?date=, else the month of $fallback (the first Omakase
-     * session), else this month. Never before this month.
-     *
-     * @param  array<string, mixed>  $query
-     */
+    private function batchName(int $hour): string
+    {
+        return match (true) {
+            $hour < 12 => 'Morning',
+            $hour < 15 => 'Noon',
+            $hour < 18 => 'Afternoon',
+            default => 'Evening',
+        };
+    }
+
     private function month(array $query, ?Carbon $fallback = null): Carbon
     {
         $month = Carbon::parse($this->validMonth($query['month'] ?? null) ?? $this->validDate($query['date'] ?? null) ?? $fallback ?? today())->startOfMonth();
@@ -139,12 +116,6 @@ class VisitSchedule
         return $month->lt(today()->startOfMonth()) ? today()->startOfMonth() : $month;
     }
 
-    /**
-     * The requested day when it can be booked, else the first bookable day of the month.
-     *
-     * @param  array<string, mixed>  $query
-     * @param  Collection<int, string>  $dates
-     */
     private function selectedDate(array $query, Collection $dates): ?string
     {
         $requested = (string) ($query['date'] ?? '');
@@ -152,24 +123,11 @@ class VisitSchedule
         return $dates->contains($requested) ? $requested : $dates->first();
     }
 
-    /**
-     * Short Indonesian label per day for the reservation summary ("Sab, 12 Des").
-     *
-     * @param  Collection<int, string>  $dates
-     * @return array<string, string>
-     */
     private function dateLabels(Collection $dates): array
     {
         return $dates->mapWithKeys(fn (string $date): array => [$date => Carbon::parse($date)->locale('id')->translatedFormat('D, j M')])->all();
     }
 
-    /**
-     * Start times of one day, every 30 minutes inside each open range, with the longest duration that still fits
-     * before closing (max 4 hours). Times already past are left out.
-     *
-     * @param  Collection<int, CafeHour|CafeHourOverride>  $ranges
-     * @return list<array{time: string, maxHours: int}>
-     */
     private function startTimes(Carbon $day, Collection $ranges): array
     {
         $times = [];
@@ -197,11 +155,6 @@ class VisitSchedule
         return $times;
     }
 
-    /**
-     * Standard hours caption, consecutive days with the same hours joined: "Senin–Jumat 08:00–19:00 · Sabtu–Minggu 17:00–20:00".
-     *
-     * @param  Collection<int, CafeHour>  $standardHours
-     */
     private function hoursCaption(Collection $standardHours): string
     {
         $groups = [];
@@ -227,17 +180,11 @@ class VisitSchedule
             ->implode(' · ');
     }
 
-    /**
-     * "2026-12-01" from ?month=2026-12, or null when missing or malformed.
-     */
     private function validMonth(mixed $month): ?string
     {
         return is_string($month) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) ? $month.'-01' : null;
     }
 
-    /**
-     * "2026-12-14" from the query, or null when missing or malformed.
-     */
     private function validDate(mixed $date): ?string
     {
         return is_string($date) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && strtotime($date) !== false ? $date : null;

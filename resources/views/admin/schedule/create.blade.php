@@ -6,7 +6,7 @@
                     Tambah sesi Omakase baru
                 </h1>
                 <p class="mt-1 text-xs sm:text-sm text-ink-secondary">
-                    Pilih tanggal sesi (tidak di masa lalu) dan salah satu slot batch (10:00, 12:30, atau 15:00 WIB).
+                    Pilih tanggal sesi (tidak di masa lalu) dan jam mulai yang tidak bentrok dengan sesi lain.
                 </p>
             </div>
 
@@ -36,20 +36,15 @@
                 </div>
 
                 <div>
-                    <x-input-label for="start_time" value="Jam mulai (batch)" />
-                    <select
+                    <x-input-label for="start_time" value="Jam mulai" />
+                    <x-text-input
                         id="start_time"
                         name="start_time"
+                        type="time"
+                        class="mt-1 block w-full rounded-xl border-line bg-surface"
+                        :value="old('start_time')"
                         required
-                        class="mt-1 block w-full rounded-xl border-line bg-surface text-sm text-ink focus:border-espresso focus:ring-espresso"
-                    >
-                        <option value="">-- Pilih jam mulai --</option>
-                        @foreach (['10:00', '12:30', '15:00'] as $batchSlot)
-                            <option value="{{ $batchSlot }}" @selected(old('start_time') === $batchSlot)>
-                                {{ $batchSlot }} WIB
-                            </option>
-                        @endforeach
-                    </select>
+                    />
                     <x-input-error :messages="$errors->get('start_time')" class="mt-1" />
                 </div>
 

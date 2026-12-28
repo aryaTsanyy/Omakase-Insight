@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\OmakaseSession;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 
 class OmakaseSessionRequest extends FormRequest
@@ -22,8 +22,6 @@ class OmakaseSessionRequest extends FormRequest
         $routeSession = $this->route('schedule')
             ?? $this->route('omakase_session')
             ?? $this->route('session');
-
-        $ignoreId = is_object($routeSession) ? $routeSession->id : $routeSession;
 
         return [
             'date' => [
@@ -48,39 +46,10 @@ class OmakaseSessionRequest extends FormRequest
                 },
             ],
             'start_time' => [
+                'bail',
                 'required',
-                'in:10:00,12:30,15:00',
-                function (string $attribute, mixed $value, \Closure $fail) use ($ignoreId, $routeSession): void {
-                    $date = $this->input('date');
-                    if (! is_string($date) || $date === '' || ! is_string($value)) {
-                        return;
-                    }
-
-                    $normalizedTime = substr($value, 0, 5);
-
-                    if (is_object($routeSession) && $routeSession->reservations()->active()->exists()) {
-                        $currentTime = substr((string) $routeSession->start_time, 0, 5);
-
-                        if ($normalizedTime !== $currentTime) {
-                            $fail('Jam mulai sesi tidak dapat diubah karena sesi ini sudah memiliki reservasi aktif.');
-
-                            return;
-                        }
-                    }
-
-                    $exists = DB::table('omakase_sessions')
-                        ->whereDate('date', $date)
-                        ->where(function ($query) use ($normalizedTime): void {
-                            $query->where('start_time', $normalizedTime)
-                                ->orWhere('start_time', $normalizedTime . ':00');
-                        })
-                        ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-                        ->exists();
-
-                    if ($exists) {
-                        $fail('Sudah ada sesi Omakase pada tanggal dan jam mulai tersebut.');
-                    }
-                },
+                'date_format:H:i',
+                fn (string $attribute, string $value, \Closure $fail) => $this->checkStartTime($value, $routeSession, $fail),
             ],
             'brewer_name' => [
                 'required', 
@@ -126,6 +95,50 @@ class OmakaseSessionRequest extends FormRequest
         ];
     }
 
+    private function checkStartTime(string $time, ?OmakaseSession $current, \Closure $fail): void
+    {
+        if (! strtotime((string) $this->input('date'))) {
+            return;
+        }
+
+        $duration = max(1, (int) ($this->input('duration_minutes') ?? $current?->duration_minutes ?? 75));
+        $startsAt = Carbon::parse($this->input('date'))->setTimeFromTimeString($time);
+        $endsAt = $startsAt->copy()->addMinutes($duration);
+
+        if ($current && $startsAt->eq($current->startsAt()) && $endsAt->eq($current->endsAt())) {
+            return;
+        }
+
+        if ($current && $startsAt->format('H:i') !== $current->startsAt()->format('H:i') && $current->reservations()->active()->exists()) {
+            $fail('Jam mulai sesi tidak dapat diubah karena sesi ini sudah memiliki reservasi aktif.');
+
+            return;
+        }
+
+        if (! $endsAt->isSameDay($startsAt)) {
+            $fail("Sesi {$duration} menit harus selesai sebelum tengah malam. Pilih jam yang lebih awal.");
+
+            return;
+        }
+
+        if ($startsAt->isToday() && $endsAt->isPast()) {
+            $fail("Sesi ini sudah selesai pukul {$endsAt->format('H:i')}. Pilih jam yang lebih baru.");
+
+            return;
+        }
+
+        $clash = OmakaseSession::query()
+            ->whereDate('date', $startsAt->toDateString())
+            ->when($current, fn ($query) => $query->whereKeyNot($current->id))
+            ->orderBy('start_time')
+            ->get()
+            ->first(fn (OmakaseSession $session): bool => $session->startsAt()->lt($endsAt) && $session->endsAt()->gt($startsAt));
+
+        if ($clash) {
+            $fail("Bentrok dengan sesi {$clash->startsAt()->format('H:i')}–{$clash->endsAt()->format('H:i')}. Pilih jam lain.");
+        }
+    }
+
     /**
      * @return array<string, string>
      */
@@ -135,8 +148,8 @@ class OmakaseSessionRequest extends FormRequest
             'date.required' => 'Tanggal sesi wajib diisi.',
             'date.date' => 'Format tanggal sesi tidak valid.',
             'date.after_or_equal' => 'Tanggal sesi tidak boleh di masa lalu.',
-            'start_time.required' => 'Jam mulai sesi wajib dipilih.',
-            'start_time.in' => 'Jam mulai hanya boleh 10:00, 12:30, atau 15:00.',
+            'start_time.required' => 'Jam mulai sesi wajib diisi.',
+            'start_time.date_format' => 'Jam mulai harus berupa jam dan menit, misalnya 16:58.',
             'brewer_name.required' => 'Nama brewer wajib diisi.',
             'brewer_name.max' => 'Nama brewer maksimal 100 karakter.',
             'shared_topic.required' => 'Topik sesi wajib diisi.',

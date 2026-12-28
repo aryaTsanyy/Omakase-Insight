@@ -3,13 +3,6 @@
 use App\Models\Guest;
 use App\Models\Reservation;
 use App\Models\User;
-use App\Notifications\SetPasswordNotification;
-use Illuminate\Support\Facades\Notification;
-
-/*
-| Manajemen User (Arya, feat/user): Data Tamu, Jadikan member (syarat 1 kunjungan hadir),
-| tautan atur kata sandi pertama, tanpa register publik.
-*/
 
 /**
  * Guest with the given number of present visits.
@@ -67,15 +60,14 @@ test('data tamu menampilkan kunjungan, detail, dan bisa dicari lewat kode pass',
         ->assertDontSee('Nadia Putri');
 });
 
-test('admin menjadikan tamu member dan tautan atur kata sandi terkirim', function () {
-    Notification::fake();
+test('admin menjadikan tamu member dengan sandi sementara', function () {
     User::factory()->create(['member_number' => 'OI-M-0007']);
     $guest = guestWithVisits(1, ['name' => 'Bima Saputra']);
 
     $this->actingAsAdminWithPin()
         ->post(route('admin.guests.make-member', $guest), makeMemberForm($guest))
         ->assertRedirect(route('admin.guests.show', $guest))
-        ->assertSessionHas('success', 'Akun member Bima Saputra dibuat');
+        ->assertSessionHas('success', 'Akun member Bima Saputra dibuat. Sandi sementara: password');
 
     $member = User::where('email', 'bima@email.com')->firstOrFail();
 
@@ -84,18 +76,13 @@ test('admin menjadikan tamu member dan tautan atur kata sandi terkirim', functio
         ->member_number->toBe('OI-M-0008')
         ->phone->toBe('6281234567890')
         ->is_active->toBeTrue()
-        ->password->toBeNull()
-        ->hasSetPassword()->toBeFalse();
+        ->mustChangePassword()->toBeTrue();
     expect($guest->fresh())
         ->user_id->toBe($member->id)
         ->preferences->toBe(['Aceh Gayo', 'tanpa susu']);
-
-    Notification::assertSentTo($member, SetPasswordNotification::class);
-    expect($member->setPasswordLinkSentAt())->not->toBeNull();
 });
 
 test('jadikan member ditolak tanpa kunjungan hadir atau kalau sudah member', function () {
-    Notification::fake();
     $newGuest = guestWithVisits(0);
     Reservation::factory()->create(['guest_id' => $newGuest->id, 'attendance' => 'pending']);
     $alreadyMember = guestWithVisits(1, ['user_id' => User::factory()->create()->id]);
@@ -109,7 +96,6 @@ test('jadikan member ditolak tanpa kunjungan hadir atau kalau sudah member', fun
         ->assertSessionHasErrors('guest');
 
     expect(User::whereIn('email', ['bima@email.com', 'lain@email.com'])->exists())->toBeFalse();
-    Notification::assertNothingSent();
 });
 
 test('form jadikan member divalidasi di server dengan pesan bahasa Indonesia', function () {
@@ -150,32 +136,4 @@ test('admin mengubah catatan tamu', function () {
         ->background->toBe('Dosen')
         ->preferences->toBe(['Floral', 'Manual brew'])
         ->notes->toBe('Suka duduk di B2.');
-});
-
-test('member mengatur kata sandi pertama lewat tautan lalu bisa masuk', function () {
-    Notification::fake();
-    $guest = guestWithVisits(1);
-
-    $this->actingAsAdminWithPin()->post(route('admin.guests.make-member', $guest), makeMemberForm($guest));
-    auth()->logout();
-
-    $member = User::where('email', 'bima@email.com')->firstOrFail();
-    $token = null;
-    Notification::assertSentTo($member, SetPasswordNotification::class, function (SetPasswordNotification $notification) use (&$token): bool {
-        $token = $notification->token;
-
-        return true;
-    });
-
-    $this->post(route('password.store'), [
-        'token' => $token,
-        'email' => 'bima@email.com',
-        'password' => 'kopi-pagi-123',
-        'password_confirmation' => 'kopi-pagi-123',
-    ])->assertRedirect(route('login'));
-
-    expect($member->fresh()->hasSetPassword())->toBeTrue();
-
-    $this->post(route('login'), ['email' => 'bima@email.com', 'password' => 'kopi-pagi-123']);
-    $this->assertAuthenticatedAs($member->fresh());
 });

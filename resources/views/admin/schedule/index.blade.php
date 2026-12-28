@@ -52,7 +52,6 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
         $todayActiveGuests = (int) $todaySessions->sum(fn ($s) => (int) ($s->active_reservations_count ?? 0));
 
         $weekDays = collect(range(0, 6))->map(fn (int $offset) => $weekStart->copy()->addDays($offset));
-        $standardBatches = ['10:00', '12:30', '15:00'];
 
         $weekdaySample = $cafeHoursByDay->get(1);
         $weekendSample = $cafeHoursByDay->get(6);
@@ -413,8 +412,6 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
             $openSessionBookingCount = (int) $daySessions
                 ->reject(fn ($s) => (bool) $s->is_closed)
                 ->sum(fn ($s) => (int) ($s->active_reservations_count ?? 0));
-            $usedSlots = $daySessions->map(fn ($s) => substr((string) $s->start_time, 0, 5))->all();
-            $availableSlots = array_values(array_diff($standardBatches, $usedSlots));
             $seatsPerSession = (int) ($daySessions->first()->capacity ?? 3);
 
             $override = $overridesByDate->get($dateStr);
@@ -623,7 +620,7 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                         @endforelse
 
                         {{-- Tambah sesi (bisa dibuka-tutup) --}}
-                        @if (! $isPastDay && count($availableSlots) > 0)
+                        @if (! $isPastDay)
                             <button
                                 type="button"
                                 x-on:click="addingSession = ! addingSession"
@@ -652,19 +649,14 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
                                         <x-input-label for="q_time_{{ $dateStr }}" value="Jam mulai" />
-                                        <select
+                                        <x-text-input
                                             id="q_time_{{ $dateStr }}"
                                             name="start_time"
+                                            type="time"
+                                            class="mt-1 block h-[34px] w-full rounded-xl border-line bg-surface text-xs"
+                                            :value="$isQuickStoreOld ? old('start_time') : ''"
                                             required
-                                            class="mt-1 block w-full rounded-xl border-line bg-surface text-xs text-ink focus:border-espresso focus:ring-espresso"
-                                        >
-                                            <option value="">Pilih slot</option>
-                                            @foreach ($availableSlots as $batch)
-                                                <option value="{{ $batch }}" @selected($isQuickStoreOld && old('start_time') === $batch)>
-                                                    {{ $batch }} WIB
-                                                </option>
-                                            @endforeach
-                                        </select>
+                                        />
                                         @if ($isQuickStoreOld)
                                             <x-input-error :messages="$errors->get('start_time')" class="mt-1" />
                                         @endif
@@ -897,21 +889,14 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
 
                     <div>
                         <x-input-label for="edit_start_time_{{ $session->id }}" value="Jam mulai" />
-                        <select
+                        <x-text-input
                             id="edit_start_time_{{ $session->id }}"
                             name="start_time"
+                            type="time"
+                            class="mt-1 block w-full rounded-xl border-line bg-page"
+                            :value="$isEditingModal ? old('start_time') : $sTime"
                             required
-                            class="mt-1 block w-full rounded-xl border-line bg-page text-sm text-ink focus:border-espresso focus:ring-espresso"
-                        >
-                            @foreach ($standardBatches as $slot)
-                                <option
-                                    value="{{ $slot }}"
-                                    @selected(($isEditingModal ? old('start_time') : $sTime) === $slot)
-                                >
-                                    {{ $slot }} WIB
-                                </option>
-                            @endforeach
-                        </select>
+                        />
                         @if ($isEditingModal)
                             <x-input-error :messages="$errors->get('start_time')" class="mt-1" />
                         @endif
@@ -1068,7 +1053,7 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                     Tambah sesi Omakase baru
                 </h3>
                 <p class="text-xs text-ink-secondary mt-0.5">
-                    Pilih tanggal (tidak di masa lalu) dan salah satu slot batch (10:00, 12:30, atau 15:00).
+                    Pilih tanggal (tidak di masa lalu) dan jam mulai yang tidak bentrok dengan sesi lain.
                 </p>
             </div>
 
@@ -1089,23 +1074,15 @@ $weekEnd = $weekStart->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY);
                 </div>
 
                 <div>
-                    <x-input-label for="store_start_time" value="Jam mulai (batch)" />
-                    <select
+                    <x-input-label for="store_start_time" value="Jam mulai" />
+                    <x-text-input
                         id="store_start_time"
                         name="start_time"
+                        type="time"
+                        class="mt-1 block w-full rounded-xl border-line bg-page"
+                        :value="old('_form_type') === 'store_session' ? old('start_time') : ''"
                         required
-                        class="mt-1 block w-full rounded-xl border-line bg-page text-sm text-ink focus:border-espresso focus:ring-espresso"
-                    >
-                        <option value="">-- Pilih jam mulai --</option>
-                        @foreach ($standardBatches as $batchSlot)
-                            <option
-                                value="{{ $batchSlot }}"
-                                @selected(old('_form_type') === 'store_session' && old('start_time') === $batchSlot)
-                            >
-                                {{ $batchSlot }} WIB
-                            </option>
-                        @endforeach
-                    </select>
+                    />
                     @if (old('_form_type') === 'store_session')
                         <x-input-error :messages="$errors->get('start_time')" class="mt-1" />
                     @endif

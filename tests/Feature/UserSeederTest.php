@@ -15,7 +15,7 @@ test('user seeder creates one admin with the default pin', function () {
         ->and($admin->is_active)->toBeTrue();
 });
 
-test('user seeder creates two members, only one with a password set', function () {
+test('user seeder creates two members, one still on the temporary password', function () {
     $this->seed(UserSeeder::class);
 
     expect(User::members()->count())->toBe(2);
@@ -24,7 +24,7 @@ test('user seeder creates two members, only one with a password set', function (
     $newMember = User::where('email', 'member.baru@omakase.test')->firstOrFail();
 
     expect($readyMember->password_set_at)->not->toBeNull()
-        ->and($newMember->password)->toBeNull()
+        ->and($newMember->mustChangePassword())->toBeTrue()
         ->and($newMember->password_set_at)->toBeNull();
 });
 
@@ -37,7 +37,7 @@ test('seeded admin and member can log in without registering', function (string 
     ]);
 
     $this->assertAuthenticated();
-})->with(['admin@omakase.test', 'member@omakase.test']);
+})->with(['admin@omakase.test', 'member@omakase.test', 'member.baru@omakase.test']);
 
 test('public registration route does not exist', function () {
     $this->get('/register')->assertNotFound();

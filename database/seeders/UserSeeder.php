@@ -9,7 +9,7 @@ class UserSeeder extends Seeder
 {
     /**
      * Seed the sample accounts: 1 admin (PIN 000000) and 2 members,
-     * one with a password already set and one still waiting to set it.
+     * one with its own password and one still on the temporary password.
      */
     public function run(): void
     {
@@ -26,7 +26,7 @@ class UserSeeder extends Seeder
             'tier' => 'Regular',
         ]);
 
-        User::factory()->withoutPassword()->create([
+        User::factory()->temporaryPassword()->create([
             'name' => 'Member Baru',
             'email' => 'member.baru@omakase.test',
             'phone' => '6281200000002',

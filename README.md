@@ -8,7 +8,7 @@ Tidak ada register publik. Setelah `php artisan migrate:fresh --seed`, akun beri
 | --- | --- | --- | --- |
 | Admin (owner) | `admin@omakase.test` | `password` | PIN bawaan `000000` |
 | Member | `member@omakase.test` | `password` | Sudah atur kata sandi |
-| Member baru | `member.baru@omakase.test` | (belum ada) | Untuk menguji alur atur kata sandi pertama |
+| Member baru | `member.baru@omakase.test` | `password` | Sandi sementara, wajib diganti saat login pertama |
 
 Akun ini hanya untuk lokal/demo. Jangan dipakai di server produksi.
 

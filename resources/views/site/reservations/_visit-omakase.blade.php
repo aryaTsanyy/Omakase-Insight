@@ -1,8 +1,4 @@
-{{--
-    Panel Omakase langkah 01 (Figma: "Non-member / 01 Visit & Schedule", node 2:2485). Pilih hari dan batch di tempat
-    (Alpine), lalu "Continue to take a seat" ke langkah 02. Kartu Daily café memanggil switchTo('cafe') dari halaman.
-    Variabel $omakase dari VisitSchedule::omakase(): month, sessionDates, selectedDate, batchesByDate, dateLabels.
---}}
+{{-- Panel Omakase langkah 01 --}}
 @php
     $selectedDate = $omakase['selectedDate'];
     $initialBatches = collect($omakase['batchesByDate'][$selectedDate] ?? []);
@@ -27,7 +23,6 @@
     @include('site.reservations._steps', ['current' => 1])
 
     <div class="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-16">
-        {{-- Aside (Figma: Aside / Background+Shadow) --}}
         <aside class="flex w-full flex-col gap-8 rounded-[40px] bg-sunken p-8 drop-shadow-[0_1px_1px_rgba(0,0,0,0.05)] sm:p-10 lg:sticky lg:top-24 lg:w-[372px] lg:shrink-0">
             <div class="flex flex-col gap-8">
                 <p class="text-[12px] font-bold uppercase leading-4 tracking-[2px] text-ink/60">Your reservation</p>
@@ -63,7 +58,6 @@
         </aside>
 
         <div class="flex min-w-0 flex-1 flex-col gap-20">
-            {{-- Section 01: Choose your visit --}}
             <section class="flex flex-col gap-6">
                 <div>
                     <p class="text-[12px] font-bold uppercase leading-4 tracking-[2px] text-ink/40">Section 01</p>
@@ -87,7 +81,6 @@
                 </div>
             </section>
 
-            {{-- Section 02: Pick a day --}}
             <section class="flex flex-col gap-6">
                 <div>
                     <p class="text-[12px] font-bold uppercase leading-4 tracking-[2px] text-ink/40">Section 02</p>
@@ -99,7 +92,7 @@
                     'route' => 'site.reservations.create',
                     'dates' => $omakase['sessionDates'],
                     'selectedDate' => $selectedDate,
-                    'caption' => 'Sesi Omakase hanya Sabtu dan Minggu',
+                    'caption' => 'Sesi Omakase biasanya Sabtu dan Minggu',
                 ])
 
                 @if ($omakase['sessionDates']->isEmpty())
@@ -107,7 +100,6 @@
                 @endif
             </section>
 
-            {{-- Section 03: Pick a batch / duration --}}
             @if ($selectedDate)
                 <section class="flex flex-col gap-6">
                     <div>

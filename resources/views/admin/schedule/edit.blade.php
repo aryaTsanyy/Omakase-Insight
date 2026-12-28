@@ -50,18 +50,14 @@
 
                 <div>
                     <x-input-label for="start_time" value="Jam mulai" />
-                    <select
+                    <x-text-input
                         id="start_time"
                         name="start_time"
+                        type="time"
+                        class="mt-1 block w-full rounded-xl border-line bg-surface"
+                        :value="old('start_time', $sTime)"
                         required
-                        class="mt-1 block w-full rounded-xl border-line bg-surface text-sm text-ink focus:border-espresso focus:ring-espresso"
-                    >
-                        @foreach (['10:00', '12:30', '15:00'] as $slot)
-                            <option value="{{ $slot }}" @selected(old('start_time', $sTime) === $slot)>
-                                {{ $slot }} WIB
-                            </option>
-                        @endforeach
-                    </select>
+                    />
                     <x-input-error :messages="$errors->get('start_time')" class="mt-1" />
                 </div>
 
